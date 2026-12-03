@@ -20,7 +20,7 @@ import type { Db } from '../api/_lib/db';
 import { resetRateLimits } from '../api/_lib/http';
 import { applySeed } from '../api/_lib/seed';
 import { DAY_SECONDS, DECAY, SCRIPTED_SKIP_SECONDS, freshnessAt, freshnessState, virtualNowMs } from '../shared/decay';
-import { DEV_SCRIPT, MAYA_SCRIPT, SEED_BREADCRUMBS, STATION } from '../shared/seed';
+import { DEV_SCRIPT, JESS_SCRIPT, MAYA_SCRIPT, NEW_GYM_STATION, SEED_BREADCRUMBS, STATION, seedFor } from '../shared/seed';
 import type { AdminOverview, Breadcrumb, BreadcrumbsResponse, ResultsResponse, SessionInfo, StateResponse } from '../shared/types';
 import { startLocalDb } from '../scripts/local-db';
 import { call } from './helpers';
@@ -88,12 +88,21 @@ describe('seed and read routes', () => {
     expect((await call(stations, { url: '/api/stations?code=DROP%20TABLE' })).status).toBe(400);
   });
 
-  it('lists exactly the 6 seeded breadcrumbs: 4 text and 2 audio, best-first within each kind', async () => {
+  it('lists exactly the 10 seeded breadcrumbs: 8 text and 2 audio, best-first within each kind', async () => {
     const crumbs = await list();
-    expect(crumbs).toHaveLength(6);
+    expect(crumbs).toHaveLength(10);
     const of = (kind: string) => crumbs.filter((b) => b.kind === kind);
     // Text: the trusted tip first; the popular-but-flagged one below it; the old ignored one last.
-    expect(of('text').map((b) => b.id)).toEqual([id('popular'), id('popular-flagged'), id('middling'), id('ignored-old')]);
+    expect(of('text').map((b) => b.id)).toEqual([
+      id('popular'),
+      id('popular-flagged'),
+      id('elbow-path'),
+      id('setup-kickup'),
+      id('back-and-feet'),
+      id('middling'),
+      id('wrist-grip'),
+      id('ignored-old'),
+    ]);
     expect(of('audio').map((b) => b.id)).toEqual([id('fresh-audio'), id('ignored-audio')]);
     for (const kind of ['text', 'audio']) {
       const rows = of(kind);
@@ -177,6 +186,125 @@ describe('seed and read routes', () => {
     await expect(insert('text', 'x', '/audio/x.mp3')).rejects.toThrow();
     await expect(insert('text', '', null)).rejects.toThrow();
     await expect(insert('audio', '', null)).rejects.toThrow(); // audio needs a clip or words to read aloud
+  });
+});
+
+describe('two gyms: the same station with different tips', () => {
+  const listNew = async (sessionId?: string) =>
+    (
+      await call<BreadcrumbsResponse>(breadcrumbs, {
+        url: `/api/breadcrumbs?station=${NEW_GYM_STATION.code}${sessionId ? `&session_id=${sessionId}` : ''}`,
+      })
+    ).json.breadcrumbs;
+  const start = async (body: Record<string, unknown>) => call<SessionInfo>(sessions, { method: 'POST', body });
+
+  it('both stations exist under the same name, and each lists only its own ten tips', async () => {
+    const a = (await call(stations, { url: `/api/stations?code=${STATION.code}` })).json.station;
+    const b = (await call(stations, { url: `/api/stations?code=${NEW_GYM_STATION.code}` })).json.station;
+    expect(b.name).toBe(a.name);
+    expect(b.id).not.toBe(a.id);
+    const established = await list();
+    const fresh = await listNew();
+    expect(established).toHaveLength(10);
+    expect(fresh).toHaveLength(10);
+    expect(fresh.map((x) => x.id).sort()).toEqual(
+      seedFor('new')
+        .map((x) => x.id)
+        .sort(),
+    );
+    expect(established.some((x) => fresh.some((y) => y.id === x.id || y.body === x.body))).toBe(false);
+    expect(fresh.every((x) => x.station_id === NEW_GYM_STATION.id)).toBe(true);
+  });
+
+  it('the new gym ranks and scores exactly like the established one, tip for tip', async () => {
+    const established = await list();
+    const fresh = await listNew();
+    for (const kind of ['text', 'audio']) {
+      const a = established.filter((x) => x.kind === kind);
+      const b = fresh.filter((x) => x.kind === kind);
+      expect(b.map((x) => x.rank_score)).toEqual(a.map((x) => x.rank_score));
+      expect(b.map((x) => [x.is_verified, x.is_flagged, x.contributor.has_loaf_badge, x.helped_count, x.useful_count])).toEqual(
+        a.map((x) => [x.is_verified, x.is_flagged, x.contributor.has_loaf_badge, x.helped_count, x.useful_count]),
+      );
+    }
+    expect(fresh.find((x) => x.kind === 'audio')!.body).toBe(JESS_SCRIPT);
+  });
+
+  it('a session belongs to one gym; round 2 keeps the same participant id', async () => {
+    const first = (await start({ gym: 'new' })).json;
+    expect(first.gym).toBe('new');
+    expect(first.round).toBe(1);
+    const second = (await start({ gym: 'established', after: first.id })).json;
+    expect(second.gym).toBe('established');
+    expect(second.round).toBe(2);
+    expect(second.participant_id).toBe(first.participant_id);
+    expect(second.id).not.toBe(first.id);
+    // Someone else is someone else, and a plain link is round 1 at the established gym.
+    const other = await newSession();
+    expect(other.gym).toBe('established');
+    expect(other.round).toBe(1);
+    expect(other.participant_id).not.toBe(first.participant_id);
+    // Bad input is refused.
+    expect((await start({ gym: 'old' })).status).toBe(400);
+    expect((await start({ gym: 'new', after: 'nope' })).status).toBe(400);
+    expect((await start({ gym: 'new', after: '00000000-0000-4000-8000-000000000000' })).status).toBe(404);
+  });
+
+  it('a tip added in one gym stays in that gym, and the same words can exist in both', async () => {
+    const s = (await start({ gym: 'new' })).json;
+    const res = await call(breadcrumbs, {
+      method: 'POST',
+      body: {
+        session_id: s.id,
+        station: NEW_GYM_STATION.code,
+        kind: 'text',
+        body: 'Stack your wrists right over your elbows the whole way up.',
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.json.merged).toBe(false); // the established gym has this tip; the new gym did not
+    expect(await listNew()).toHaveLength(11);
+    expect(await list()).toHaveLength(10);
+  });
+
+  it('Reset time and restore puts both gyms back', async () => {
+    const s = (await start({ gym: 'new' })).json;
+    const target = seedFor('new').find((b) => b.nickname === 'new-middling')!;
+    await call(votes, { method: 'POST', body: { session_id: s.id, breadcrumb_id: target.id, value: 'useful' } });
+    expect((await listNew()).find((b) => b.id === target.id)!.useful_count).toBe(target.useful_count + 1);
+    await admin({ type: 'reset_time' });
+    expect((await listNew()).find((b) => b.id === target.id)!.useful_count).toBe(target.useful_count);
+  });
+
+  it('the exports carry gym, round and participant id', async () => {
+    const first = (await start({ gym: 'established' })).json;
+    const second = (await start({ gym: 'new', after: first.id })).json;
+    await call(survey, {
+      method: 'POST',
+      body: { session_id: second.id, answers: [{ key: 'gym_compare', answer: 'the_first_gym' }], final: true },
+    });
+    const json = (await call<ResultsResponse>(adminResults, { token })).json.sessions;
+    const row = json.find((x) => x.id === second.id)!;
+    expect(row).toMatchObject({ gym: 'new', round: 2, participant_id: first.participant_id });
+    expect(row.answers.gym_compare).toBe('the_first_gym');
+    const csv = (await call(adminResults, { url: '/api/admin/results?format=csv', token })).text;
+    const header = csv
+      .replace(/^\uFEFF/, '')
+      .split('\r\n')[0]
+      .split(',');
+    for (const column of ['gym', 'round', 'participant_id', 'tips_helpful', 'gym_compare', 'gym_compare_why']) {
+      expect(header, column).toContain(column);
+    }
+    const line = csv
+      .split('\r\n')
+      .find((l) => l.startsWith(second.id))!
+      .split(',');
+    expect(line[header.indexOf('gym')]).toBe('new');
+    expect(line[header.indexOf('round')]).toBe('2');
+    expect(line[header.indexOf('participant_id')]).toBe(first.participant_id);
+    const overview = (await call<AdminOverview>(adminActions, { token })).json;
+    expect(overview.sessions.find((x) => x.id === second.id)).toMatchObject({ gym: 'new', round: 2 });
+    expect(overview.breadcrumbs.filter((b) => b.contributor.is_seeded)).toHaveLength(20);
   });
 });
 
@@ -426,12 +554,12 @@ describe('anyone adds a breadcrumb: text', () => {
     expect(res.json.merged).toBe(true);
     expect(res.json.breadcrumb.id).toBe(id('popular'));
     expect(res.json.breadcrumb.duplicate_count).toBe(2);
-    expect(await list()).toHaveLength(6);
+    expect(await list()).toHaveLength(10);
     // The same words as a read-aloud audio tip are a different breadcrumb: merging is per kind.
     const spoken = await post(s.id, { kind: 'audio', body: 'Stack your wrists right over your elbows the whole way up.' });
     expect(spoken.json.merged).toBe(false);
     expect(spoken.json.breadcrumb.kind).toBe('audio');
-    expect(await list()).toHaveLength(7);
+    expect(await list()).toHaveLength(11);
   });
 
   it('counts people, not posts: repeating a tip yourself does not inflate "N people left this tip"', async () => {
@@ -493,14 +621,14 @@ describe('anyone adds a breadcrumb: text', () => {
       last = (await post(s.id, { kind: 'text', body: `Pay attention to your ${word} on every rep.` })).status;
     }
     expect(last).toBe(429);
-    expect((await list(undefined, '&kind=text')).length).toBe(4 + 12);
+    expect((await list(undefined, '&kind=text')).length).toBe(8 + 12);
   });
 
   it('survives an injection attempt in a parameter', async () => {
     const s = await newSession();
     const res = await post(s.id, { kind: 'text', body: "'); drop table breadcrumbs; --" });
     expect(res.status).toBe(200);
-    expect((await list()).length).toBe(7);
+    expect((await list()).length).toBe(11);
   });
 });
 
@@ -658,7 +786,7 @@ describe('session state, time-skip and decay', () => {
     expect(stateOf('ignored-audio')).toBe('stale');
     expect(stateOf('ignored-old')).toBe('gone');
     // Faded breadcrumbs are hidden by the client, never deleted.
-    expect(crumbs).toHaveLength(6);
+    expect(crumbs).toHaveLength(10);
   });
 
   it('skips accumulate, are validated, and Reset time and restore undoes everything', async () => {

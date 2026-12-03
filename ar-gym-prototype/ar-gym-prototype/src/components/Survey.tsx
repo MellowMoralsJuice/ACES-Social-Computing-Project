@@ -28,7 +28,7 @@ type Answers = Record<string, string>;
 export function Survey({ session, facts, onDone }: Props) {
   // Fixed when the survey opens, so the list cannot change under someone part-way through.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const questions = useMemo(() => questionsFor(session.baseline_mode, facts), [session.baseline_mode]);
+  const questions = useMemo(() => questionsFor(session.baseline_mode, facts, session.round), [session.baseline_mode, session.round]);
   // Progress is kept in this browser, so an accidental refresh mid-survey resumes where it left off.
   const saved = useMemo(() => loadJson<{ index: number; answers: Answers }>(surveyKey(session.id)), [session.id]);
   const [index, setIndex] = useState(() => Math.min(Math.max(0, saved?.index ?? 0), questions.length - 1));

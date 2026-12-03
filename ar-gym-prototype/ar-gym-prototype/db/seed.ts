@@ -11,5 +11,7 @@ loadEnv();
 requireDatabaseUrl();
 const restore = process.argv.includes('--restore');
 await applySeed(getDb(), { restore });
-console.log(`Seed ${restore ? 'restored' : 'applied'}: 1 station, ${SEED_BREADCRUMBS.length} breadcrumbs (4 text, 2 audio).`);
+console.log(
+  `Seed ${restore ? 'restored' : 'applied'}: 1 station, ${SEED_BREADCRUMBS.length} breadcrumbs (${SEED_BREADCRUMBS.filter((b) => b.kind === 'text').length} text, ${SEED_BREADCRUMBS.filter((b) => b.kind === 'audio').length} audio).`,
+);
 await closeDb();

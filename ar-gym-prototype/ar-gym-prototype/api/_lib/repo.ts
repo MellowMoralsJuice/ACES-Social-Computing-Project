@@ -46,6 +46,9 @@ export interface SessionRow {
   group: string | null;
   prototype_version: SessionInfo['prototype_version'];
   baseline_mode: boolean;
+  gym: SessionInfo['gym'];
+  round: SessionInfo['round'];
+  participant_id: string;
   created_at: string;
   clock_skip_seconds: number;
 }
@@ -61,6 +64,9 @@ export async function requireSession(db: Db, sessionId: unknown): Promise<Sessio
     group: (r.group_tag as string | null) ?? null,
     prototype_version: r.prototype_version as SessionInfo['prototype_version'],
     baseline_mode: Boolean(r.baseline_mode),
+    gym: r.gym as SessionInfo['gym'],
+    round: Number(r.round) === 2 ? 2 : 1,
+    participant_id: String(r.participant_id),
     created_at: iso(r.created_at),
     clock_skip_seconds: Number(r.clock_skip_seconds),
   };

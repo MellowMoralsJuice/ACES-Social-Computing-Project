@@ -1,5 +1,9 @@
 /**
- * POST /api/sessions  { group?, baseline? } — start an anonymous participant session.
+ * POST /api/sessions  { group?, baseline?, gym?, after? } — start an anonymous participant session.
+ *
+ * `gym` picks the version of the station ('established' by default, or 'new').
+ * `after` is the id of this same person's first session: the new session becomes
+ * their round 2 and shares its participant_id, so the two can be paired.
  *
  * No names, no contact info, no roles. Everyone can read, vote, thank and add,
  * and everyone gets a friendly made-up name ("Guest 4") to post under.
@@ -10,7 +14,7 @@ import { z } from 'zod';
 import type { Contributor, SessionInfo } from '../shared/types.js';
 import { getDb } from './_lib/db.js';
 import { rateLimit, route } from './_lib/http.js';
-import { getSettings, logEvent } from './_lib/repo.js';
+import { getSettings, logEvent, requireSession, uuid } from './_lib/repo.js';
 
 const Body = z.object({
   group: z
@@ -19,6 +23,8 @@ const Body = z.object({
     .nullable()
     .optional(),
   baseline: z.boolean().optional().default(false),
+  gym: z.enum(['established', 'new']).optional().default('established'),
+  after: uuid.nullable().optional(),
 });
 
 export default route('sessions', {
@@ -33,11 +39,14 @@ export default route('sessions', {
       const pinned = await tx.query("select 1 from breadcrumbs where pin_state <> 'none' limit 1");
       const overrideActive = settings.virtual_clock_offset_seconds > 0 || pinned.length > 0;
       const group = input.group ?? null;
+      // Round 2 of the same person: carry their participant id over from the first session.
+      const first = input.after ? await requireSession(tx, input.after) : null;
+      const round = first ? 2 : 1;
 
       const rows = await tx.query(
-        `insert into sessions (group_tag, prototype_version, baseline_mode, override_active)
-         values ($1, $2, $3, $4) returning id, created_at`,
-        [group, settings.prototype_version, input.baseline, overrideActive],
+        `insert into sessions (group_tag, prototype_version, baseline_mode, override_active, gym, round, participant_id)
+         values ($1, $2, $3, $4, $5, $6, coalesce($7::uuid, gen_random_uuid())) returning id, created_at, participant_id`,
+        [group, settings.prototype_version, input.baseline, overrideActive, input.gym, round, first?.participant_id ?? null],
       );
       const id = String(rows[0].id);
 
@@ -54,13 +63,22 @@ export default route('sessions', {
         is_seeded: false,
       };
 
-      await logEvent(tx, id, 'session_started', null, { group, baseline: input.baseline, override_active: overrideActive });
+      await logEvent(tx, id, 'session_started', null, {
+        group,
+        baseline: input.baseline,
+        override_active: overrideActive,
+        gym: input.gym,
+        round,
+      });
 
       return {
         id,
         group,
         prototype_version: settings.prototype_version,
         baseline_mode: input.baseline,
+        gym: input.gym,
+        round,
+        participant_id: String(rows[0].participant_id),
         created_at: new Date(rows[0].created_at as string).toISOString(),
         clock_skip_seconds: 0,
         contributor,

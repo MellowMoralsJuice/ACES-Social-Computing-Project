@@ -8,18 +8,22 @@
  *    values (counts, freshness, flags, pins) and clears votes on them.
  */
 import { freshnessAt, rankScore } from '../../shared/decay.js';
-import { SEED_BREADCRUMBS, SEED_CONTRIBUTORS, STATION, seedTextHash } from '../../shared/seed.js';
+import { GYMS, SEED_BREADCRUMBS, SEED_CONTRIBUTORS, STATIONS, seedTextHash } from '../../shared/seed.js';
 import type { Db } from './db.js';
 
 const HOUR_MS = 3_600_000;
 
 export async function applySeed(db: Db, options: { restore?: boolean } = {}, nowMs = Date.now()): Promise<void> {
   await db.tx(async (tx) => {
-    await tx.query(
-      `insert into stations (id, name, code) values ($1::uuid, $2, $3)
-       on conflict (id) do update set name = excluded.name, code = excluded.code`,
-      [STATION.id, STATION.name, STATION.code],
-    );
+    // One station row per gym: the same station, with its own set of tips.
+    for (const gym of GYMS) {
+      const station = STATIONS[gym];
+      await tx.query(
+        `insert into stations (id, name, code) values ($1::uuid, $2, $3)
+         on conflict (id) do update set name = excluded.name, code = excluded.code`,
+        [station.id, station.name, station.code],
+      );
+    }
     await tx.query('insert into settings (id) values (true) on conflict (id) do nothing');
 
     for (const c of SEED_CONTRIBUTORS) {
@@ -61,7 +65,7 @@ export async function applySeed(db: Db, options: { restore?: boolean } = {}, now
          on conflict (id) ${onConflict}`,
         [
           b.id,
-          STATION.id,
+          STATIONS[b.gym].id,
           b.kind,
           b.body,
           b.contributor_id,

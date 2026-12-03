@@ -31,7 +31,7 @@ function toCsv(header: string[], rows: unknown[][]): string {
 
 async function loadResults(db: Db): Promise<ResultsResponse> {
   const sessionRows = await db.query(
-    `select id, group_tag, prototype_version, baseline_mode, created_at, completed_at, override_active
+    `select id, group_tag, prototype_version, baseline_mode, gym, round, participant_id, created_at, completed_at, override_active
        from sessions order by created_at desc limit $1`,
     [MAX_SESSIONS],
   );
@@ -67,6 +67,9 @@ async function loadResults(db: Db): Promise<ResultsResponse> {
       group: (r.group_tag as string | null) ?? null,
       prototype_version: r.prototype_version as ResultsSession['prototype_version'],
       baseline_mode: Boolean(r.baseline_mode),
+      gym: r.gym as ResultsSession['gym'],
+      round: Number(r.round) === 2 ? 2 : 1,
+      participant_id: String(r.participant_id),
       created_at: new Date(r.created_at as string).toISOString(),
       completed_at: r.completed_at ? new Date(r.completed_at as string).toISOString() : null,
       override_active: Boolean(r.override_active),
@@ -85,6 +88,9 @@ function sessionsCsv(results: ResultsResponse): string {
     'group',
     'prototype_version',
     'baseline_mode',
+    'gym',
+    'round',
+    'participant_id',
     'admin_override_active',
     'first_tab_opened',
     'tabs_opened',
@@ -117,6 +123,9 @@ function sessionsCsv(results: ResultsResponse): string {
       s.group ?? '',
       s.prototype_version,
       s.baseline_mode,
+      s.gym,
+      s.round,
+      s.participant_id,
       s.override_active,
       b.first_tab,
       b.tabs_opened,
@@ -146,20 +155,35 @@ function sessionsCsv(results: ResultsResponse): string {
 
 async function eventsCsv(db: Db): Promise<string> {
   const rows = await db.query(
-    `select e.created_at, e.session_id, s.group_tag, s.prototype_version, s.baseline_mode, e.event_type,
+    `select e.created_at, e.session_id, s.group_tag, s.prototype_version, s.baseline_mode, s.gym, s.round, s.participant_id, e.event_type,
             e.breadcrumb_id, e.metadata
        from behavior_events e join sessions s on s.id = e.session_id
       order by e.session_id, e.created_at limit $1`,
     [MAX_EVENTS],
   );
   return toCsv(
-    ['created_at', 'session_id', 'group', 'prototype_version', 'baseline_mode', 'event_type', 'breadcrumb_id', 'metadata'],
+    [
+      'created_at',
+      'session_id',
+      'group',
+      'prototype_version',
+      'baseline_mode',
+      'gym',
+      'round',
+      'participant_id',
+      'event_type',
+      'breadcrumb_id',
+      'metadata',
+    ],
     rows.map((r) => [
       new Date(r.created_at as string).toISOString(),
       r.session_id,
       r.group_tag ?? '',
       r.prototype_version,
       r.baseline_mode,
+      r.gym,
+      r.round,
+      r.participant_id,
       r.event_type,
       r.breadcrumb_id,
       r.metadata,
@@ -169,20 +193,35 @@ async function eventsCsv(db: Db): Promise<string> {
 
 async function responsesCsv(db: Db): Promise<string> {
   const rows = await db.query(
-    `select r.created_at, r.session_id, s.group_tag, s.prototype_version, s.baseline_mode, s.override_active,
+    `select r.created_at, r.session_id, s.group_tag, s.prototype_version, s.baseline_mode, s.gym, s.round, s.participant_id, s.override_active,
             r.question_key, r.answer
        from survey_responses r join sessions s on s.id = r.session_id
       order by r.session_id, r.created_at limit $1`,
     [MAX_EVENTS],
   );
   return toCsv(
-    ['created_at', 'session_id', 'group', 'prototype_version', 'baseline_mode', 'admin_override_active', 'question_key', 'answer'],
+    [
+      'created_at',
+      'session_id',
+      'group',
+      'prototype_version',
+      'baseline_mode',
+      'gym',
+      'round',
+      'participant_id',
+      'admin_override_active',
+      'question_key',
+      'answer',
+    ],
     rows.map((r) => [
       new Date(r.created_at as string).toISOString(),
       r.session_id,
       r.group_tag ?? '',
       r.prototype_version,
       r.baseline_mode,
+      r.gym,
+      r.round,
+      r.participant_id,
       r.override_active,
       r.question_key,
       r.answer,

@@ -6,8 +6,9 @@
  * server with a timestamp, and steering actions flag the sessions in progress.
  */
 import qrcode from 'qrcode-generator';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TIME_SKIPS, virtualNowMs, type DecayClock } from '../../shared/decay';
+import { GYMS, GYM_LABELS, gymOfStation } from '../../shared/seed';
 import type { AdminOverview, Breadcrumb } from '../../shared/types';
 import { api } from '../lib/api';
 import { STATE_LABEL, offsetLabel, viewOf } from '../lib/crumbs';
@@ -215,11 +216,18 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
 
       <Section
         title="Breadcrumbs"
-        note="Text first, then audio, best first within each. Freshness is computed live from the decay rule. Keep fresh holds a tip at full freshness. Make stale makes it fade out at the next fast-forward (never mid-read). Loaf switches the author's badge."
+        note="Each gym has its own tips. Within a gym: text first, then audio, best first within each. Freshness is computed live from the decay rule. Keep fresh holds a tip at full freshness. Make stale makes it fade out at the next fast-forward (never mid-read). Loaf switches the author's badge."
       >
         <div className="crumb-table">
-          {data.breadcrumbs.map((b) => (
-            <CrumbRow key={b.id} crumb={b} clock={clock} act={act} />
+          {GYMS.map((gymKey) => (
+            <Fragment key={gymKey}>
+              <h3 className="crumb-gym">{GYM_LABELS[gymKey]}</h3>
+              {data.breadcrumbs
+                .filter((b) => gymOfStation(b.station_id) === gymKey)
+                .map((b) => (
+                  <CrumbRow key={b.id} crumb={b} clock={clock} act={act} />
+                ))}
+            </Fragment>
           ))}
         </div>
         <div className="abtn-row">
@@ -261,7 +269,8 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
                 <span>
                   <strong>{p.guest_name ?? 'Guest'}</strong>
                   {p.group ? ` · group ${p.group}` : ''}
-                  {p.baseline_mode ? ' · baseline' : ''} ·{' '}
+                  {p.baseline_mode ? ' · baseline' : ` · gym ${p.gym === 'new' ? 'B' : 'A'}`}
+                  {p.round === 2 ? ' · round 2' : ''} ·{' '}
                   {new Date(p.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   {p.override_active && <em className="flag"> · flagged</em>}
                 </span>
@@ -280,9 +289,13 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
 
         <Section
           title="Links and QR codes"
-          note="Hand these out, or print them. Everyone gets the same experience; a group link only tags the session for analysis, and the participant never sees the tag."
+          note="For the two-round study, give half your participants each order link: one link runs both gyms back to back. Gym A is the established gym (trainers and experienced members), gym B is the new gym (mostly novices); the participant is never told which is which. A group link only tags the session for analysis."
         >
           <div className="qr-grid">
+            <Qr url={`${origin}/?order=ab`} label="Study: gym A, then gym B" />
+            <Qr url={`${origin}/?order=ba`} label="Study: gym B, then gym A" />
+            <Qr url={`${origin}/?gym=a`} label="Gym A only (rehearsal)" />
+            <Qr url={`${origin}/?gym=b`} label="Gym B only (rehearsal)" />
             <Qr url={`${origin}/?s=shoulder-press`} label="Station: shoulder press" />
             <Qr url={`${origin}/?group=novice`} label="Tagged group: novice" />
             <Qr url={`${origin}/?group=expert`} label="Tagged group: expert" />

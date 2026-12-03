@@ -16,11 +16,19 @@
  *   /?group=expert
  *   /?baseline=1            the plain-text baseline version
  *   /?s=shoulder-press      the station QR code
+ *   /?order=ab  /?order=ba  the two-round study: both gyms back to back, in that order
+ *   /?gym=a     /?gym=b     one gym by itself (a = established, b = new), for rehearsing
+ *
+ * The two-round study: the station exists in two versions ("gyms") that differ only in
+ * what the tips say. An order link runs welcome -> gym 1 -> survey -> a short handover
+ * screen -> gym 2 -> a shorter survey -> thank you. Each round is its own session on the
+ * server; the second carries the first one's participant id so the two can be paired.
+ * Nothing on screen says which gym is which.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SurveyFacts } from '../shared/survey';
-import { STATION } from '../shared/seed';
-import type { SessionInfo } from '../shared/types';
+import { GYM_LETTERS, NEW_GYM_STATION, STATIONS } from '../shared/seed';
+import type { Gym, SessionInfo } from '../shared/types';
 import { Baseline } from './components/Baseline';
 import { Camera, type CameraStatus } from './components/Camera';
 import { Glasses } from './components/Glasses';
@@ -34,7 +42,8 @@ import { KEYS, loadJson, removeKey, saveJson, surveyKey } from './lib/storage';
 import { flush, setTrackerSession, track } from './lib/tracker';
 import { useGym } from './lib/useGym';
 
-type Stage = 'welcome' | 'scene' | 'survey' | 'thanks';
+/** 'between' is the handover screen after the first gym's survey in a two-round link. */
+type Stage = 'welcome' | 'scene' | 'survey' | 'between' | 'thanks';
 
 /** A saved session is resumed after a refresh only if it started within this window. */
 const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -48,18 +57,32 @@ interface SavedSession {
   epoch: number | null;
   camera: boolean;
   facts: SurveyFacts;
+  /** 'ab' or 'ba' when the session was started from a two-round link. */
+  order?: string | null;
 }
 
 function readParams() {
   const params = new URLSearchParams(window.location.search);
   const group = (params.get('group') ?? '').trim().toLowerCase();
   const station = params.get('s');
+  const baseline = params.get('baseline') === '1';
+  const order = (params.get('order') ?? '').toLowerCase();
+  const single: Gym = GYM_LETTERS[(params.get('gym') ?? '').toLowerCase()] ?? (station === NEW_GYM_STATION.code ? 'new' : 'established');
+  // The gyms this link visits, in order. The plain-text baseline is always one round at the established gym.
+  const twoRounds = !baseline && (order === 'ab' || order === 'ba');
+  const plan: Gym[] = baseline
+    ? ['established']
+    : order === 'ab'
+      ? ['established', 'new']
+      : order === 'ba'
+        ? ['new', 'established']
+        : [single];
   return {
+    plan,
+    order: twoRounds ? order : null,
     // A silent tag for analysis. Anything that is not a short plain word is ignored.
     group: /^[a-z0-9_-]{1,24}$/.test(group) ? group : null,
-    baseline: params.get('baseline') === '1',
-    // There is one station; an unknown code in the link falls back to it instead of an empty screen.
-    stationCode: station === STATION.code ? station : null,
+    baseline,
   };
 }
 
@@ -71,7 +94,11 @@ export function App() {
     // Resume only a session that matches this link and is recent. A phone handed from the
     // full version to the baseline link (or from one group's link to another) must start clean.
     const age = Date.now() - new Date(stored.session.created_at).getTime();
-    const mismatch = params.group !== (stored.session.group ?? null) || params.baseline !== stored.session.baseline_mode;
+    const mismatch =
+      params.group !== (stored.session.group ?? null) ||
+      params.baseline !== stored.session.baseline_mode ||
+      params.order !== (stored.order ?? null) ||
+      params.plan[(stored.session.round ?? 1) - 1] !== stored.session.gym;
     if (mismatch || !(age >= 0 && age < RESUME_WINDOW_MS)) {
       removeKey(KEYS.session);
       removeKey(surveyKey(stored.session.id));
@@ -91,7 +118,9 @@ export function App() {
   const [cameraKey, setCameraKey] = useState(0);
   const portrait = useIsPortrait();
 
-  const gym = useGym(session, params.stationCode ?? STATION.code);
+  // Which gym is on screen. On the handover screen the second gym is already loading behind it.
+  const currentGym: Gym = stage === 'between' ? (params.plan[1] ?? params.plan[0]) : (session?.gym ?? params.plan[0]);
+  const gym = useGym(session, STATIONS[currentGym].code);
   const epochAtStart = useRef<number | null>(saved?.epoch ?? null);
   const surveyNonceAtStart = useRef<number | null>(null);
 
@@ -101,8 +130,17 @@ export function App() {
 
   // Remember where this participant is.
   useEffect(() => {
-    if (session) saveJson(KEYS.session, { session, stage, epoch: epochAtStart.current, camera: cameraOn, facts } satisfies SavedSession);
-  }, [session, stage, cameraOn, facts]);
+    if (session) {
+      saveJson(KEYS.session, {
+        session,
+        stage,
+        epoch: epochAtStart.current,
+        camera: cameraOn,
+        facts,
+        order: params.order,
+      } satisfies SavedSession);
+    }
+  }, [session, stage, cameraOn, facts, params.order]);
 
   const reset = useCallback(() => {
     void flush();
@@ -147,7 +185,7 @@ export function App() {
     setBusy(true);
     setError(null);
     try {
-      const created = await api.post<SessionInfo>('/api/sessions', { group: params.group, baseline: params.baseline });
+      const created = await api.post<SessionInfo>('/api/sessions', { group: params.group, baseline: params.baseline, gym: params.plan[0] });
       epochAtStart.current = gym.synced ? gym.settings.session_epoch : null;
       surveyNonceAtStart.current = gym.synced ? gym.settings.survey_nonce : null;
       setTrackerSession(created.id);
@@ -189,6 +227,37 @@ export function App() {
     void flush();
     setStage('survey');
   }, []);
+
+  /** The survey is in. In a two-round link the first survey leads to the second gym, not to the thank-you. */
+  const afterSurvey = useCallback(() => {
+    setStage(session && session.round === 1 && params.plan.length === 2 ? 'between' : 'thanks');
+  }, [session, params.plan]);
+
+  /** "Go to the second gym": a new session for the same person, at the other gym. */
+  const nextRound = async () => {
+    if (busy || !session) return;
+    buzz(20);
+    setBusy(true);
+    setError(null);
+    try {
+      await flush(); // the first round's last events belong to the first session
+      const created = await api.post<SessionInfo>('/api/sessions', {
+        group: params.group,
+        baseline: false,
+        gym: params.plan[1],
+        after: session.id,
+      });
+      setTrackerSession(created.id);
+      setSession(created);
+      setFacts(NO_FACTS);
+      setStage('scene');
+      track('glasses_on', { orientation: window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape', round: 2 });
+    } catch (failure) {
+      setError(failure instanceof ApiFailure ? failure.message : 'Could not start. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onFact = useCallback((fact: SurveyFact) => setFacts((current) => (current[fact] ? current : { ...current, [fact]: true })), []);
 
@@ -245,7 +314,12 @@ export function App() {
     <div className="app">
       <Camera key={cameraKey} enabled={showCamera} onStatus={onCameraStatus} />
 
-      <Glasses off={stage === 'welcome'} booting={booting} dim={stage === 'survey' || stage === 'thanks'} cameraLive={cameraLive}>
+      <Glasses
+        off={stage === 'welcome'}
+        booting={booting}
+        dim={stage === 'survey' || stage === 'between' || stage === 'thanks'}
+        cameraLive={cameraLive}
+      >
         {stage === 'welcome' && (
           <main className="hud-center">
             <section className="welcome">
@@ -281,7 +355,27 @@ export function App() {
           />
         )}
 
-        {stage === 'survey' && session && <Survey key={session.id} session={session} facts={facts} onDone={() => setStage('thanks')} />}
+        {stage === 'survey' && session && <Survey key={session.id} session={session} facts={facts} onDone={afterSurvey} />}
+
+        {/* Between the two gyms. It says a different gym and nothing about how the two differ. */}
+        {stage === 'between' && (
+          <main className="hud-center">
+            <section className="hud-panel thanks">
+              <p className="eyebrow">Part 1 of 2 done</p>
+              <h1>Next: the same station at a different gym.</h1>
+              <p className="fine">Other people left the tips there. Look around as you did before, then answer a few last questions.</p>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button type="button" className="btn btn-primary btn-xl" disabled={busy} onClick={() => void nextRound()}>
+                <span>{busy ? 'Starting…' : 'Go to the second gym'}</span>
+                {!busy && <IconArrow />}
+              </button>
+            </section>
+          </main>
+        )}
 
         {stage === 'thanks' && (
           <main className="hud-center">

@@ -1253,18 +1253,61 @@ input:focus {
     max-height 0.7s ease,
     padding 0.7s ease,
     margin 0.7s ease,
-    border-color 0.4s ease;
+    border-color 0.4s ease,
+    background 0.9s ease;
 }
 
-/* Stale tips dim, then blur, then leave the list. The states are derived on read from the virtual clock. */
+/* Aging tips: the card's material and accents recede, the words stay readable.
+   The card loses its glass fill, its outline turns dashed and its color drains,
+   but the tip is never blurred and never drops below a comfortable contrast.
+   Then it leaves the list. The states are derived on read from the virtual clock. */
+.crumb .crumb-body {
+  transition: color 0.9s ease;
+}
+
+.crumb .crumb-meta,
+.crumb .audio-row,
+.crumb .vote-row,
+.crumb .helped {
+  transition:
+    filter 0.9s ease,
+    opacity 0.9s ease;
+}
+
 .crumb-fading {
-  opacity: 0.8;
-  filter: saturate(0.75);
+  border-color: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.crumb-fading .crumb-body {
+  color: rgba(245, 247, 251, 0.88);
+}
+
+.crumb-fading .crumb-meta,
+.crumb-fading .audio-row,
+.crumb-fading .vote-row {
+  filter: saturate(0.6);
 }
 
 .crumb-stale {
-  opacity: 0.5;
-  filter: saturate(0.3) blur(0.7px);
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: transparent;
+}
+
+.crumb-stale .crumb-body {
+  color: rgba(245, 247, 251, 0.74);
+}
+
+.crumb-stale .crumb-meta,
+.crumb-stale .audio-row,
+.crumb-stale .vote-row {
+  filter: saturate(0.2);
+  opacity: 0.85;
+}
+
+.crumb-stale .helped {
+  opacity: 0.8;
 }
 
 .crumb-gone {
@@ -2243,6 +2286,12 @@ html.is-admin body {
   background: var(--form-red);
   border-color: var(--form-red);
   color: #2b0d02;
+}
+
+.crumb-gym {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .crumb-table {

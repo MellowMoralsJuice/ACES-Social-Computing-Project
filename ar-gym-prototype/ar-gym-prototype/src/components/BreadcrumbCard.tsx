@@ -9,12 +9,13 @@
  * Show transcript toggle, plus everything the text card has. Audio never
  * starts by itself; only one clip plays at a time (see lib/player).
  *
- * The card itself shows how stale it is: as freshness drops it dims, loses
- * color and blurs slightly, then collapses out of the list when it passes the
+ * The card itself shows how stale it is: as freshness drops it loses its
+ * glass fill and its color and its outline turns dashed, while the words stay
+ * readable (never blurred). It collapses out of the list when it passes the
  * "gone" threshold (hidden, never deleted).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FLAG_WARNING } from '../../shared/seed';
+import { flagWarningFor } from '../../shared/seed';
 import { THANKS_MAX_LENGTH, THANKS_STARTERS } from '../../shared/text';
 import type { VoteValue } from '../../shared/types';
 import { clockLabel, type CrumbView } from '../lib/crumbs';
@@ -278,7 +279,7 @@ export function BreadcrumbCard({ view, highlighted, onVote, onHelped, onPlayTogg
       {crumb.is_flagged && (
         <p className="crumb-warning">
           <IconWarning size={16} />
-          <span>{FLAG_WARNING}</span>
+          <span>{flagWarningFor(crumb.id)}</span>
         </p>
       )}
 

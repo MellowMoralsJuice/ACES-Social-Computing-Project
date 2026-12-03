@@ -1,5 +1,14 @@
 # Changelog
 
+## Two-gym study, more starting tips, readable faded tips
+
+- **Two gyms, two rounds.** The station now exists as gym A (established: trainers and experienced members) and gym B (a new gym: mostly novices). Gym B mirrors gym A tip for tip (kind, badges, flag, votes, tags, age), so only what the tips say differs. `/?order=ab` and `/?order=ba` run both gyms back to back on one phone with a handover screen between them; `/?gym=a` and `/?gym=b` show one gym for rehearsing. Sessions record `gym`, `round` and a `participant_id` shared by a person's two rounds, in the admin panel, the results view (a score column per gym) and every CSV. New migration `002_gyms.sql`: run `npm run db:setup` once on an existing database.
+- **Survey.** New rating in every round, "How helpful were the tips you saw?". In a person's second round the two questions about them are skipped and "Which one had the more helpful tips?" is added.
+- **Seed.** Ten tips per gym instead of six: four more text tips (getting the dumbbells up, elbow position, back and feet, wrists). The top three of the Text tab is still the trusted tip, the flagged tip and one ordinary tip that dims after a week.
+- **Faded tips stay readable.** An aging card loses its glass fill and its color and gets a dashed outline; the words are never blurred and never drop below a comfortable contrast.
+- **Audio.** `scripts/generate-audio.sh` also writes `jess.mp3` and `omar.mp3` for gym B. As before, a missing file means the phone reads the transcript aloud.
+- **Not checked in a browser.** The API, the database migration and the survey rules are covered by tests (121 pass) and were exercised against the dev server. The on-screen flow of an order link (handover screen, switching gyms on one phone) has not been walked through on a device.
+
 ## Glasses redesign: text and audio breadcrumbs, no roles
 
 The phone held sideways now looks like a pair of smart glasses, and the whole participant experience happens inside that view. Breadcrumbs come in two kinds, text and audio. Everyone can read, vote, thank and add.

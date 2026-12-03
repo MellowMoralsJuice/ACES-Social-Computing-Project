@@ -4,6 +4,13 @@
  */
 
 export type PrototypeVersion = 'session_1' | 'session_2';
+/**
+ * The two versions of the station a participant can be shown. Same station, same layout, same
+ * badges and counts; only the tips themselves differ.
+ *  - established: tips written by trainers and experienced members (specific, usable)
+ *  - new:         a gym that has just opened, tips written mostly by novices (vague, anecdotal)
+ */
+export type Gym = 'established' | 'new';
 export type VoteValue = 'useful' | 'not_useful';
 export type PinState = 'none' | 'keep_fresh' | 'force_stale';
 export type Busyness = 'quiet' | 'normal' | 'packed';
@@ -93,6 +100,12 @@ export interface SessionInfo {
   group: string | null;
   prototype_version: PrototypeVersion;
   baseline_mode: boolean;
+  /** Which version of the station this session shows. */
+  gym: Gym;
+  /** 1, or 2 when this is the same person's second gym (a two-round link). */
+  round: 1 | 2;
+  /** Shared by both rounds of one person, so their two sessions can be paired. */
+  participant_id: string;
   created_at: string;
   /** Seconds of scripted (per-phone) time-skip this participant has seen. */
   clock_skip_seconds: number;
@@ -140,6 +153,8 @@ export interface AdminSessionRow {
   guest_name: string | null;
   prototype_version: PrototypeVersion;
   baseline_mode: boolean;
+  gym: Gym;
+  round: 1 | 2;
   created_at: string;
   completed_at: string | null;
   override_active: boolean;
@@ -188,6 +203,9 @@ export interface ResultsSession {
   group: string | null;
   prototype_version: PrototypeVersion;
   baseline_mode: boolean;
+  gym: Gym;
+  round: 1 | 2;
+  participant_id: string;
   created_at: string;
   completed_at: string | null;
   override_active: boolean;

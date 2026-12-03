@@ -105,11 +105,11 @@ async function overview(db: Db): Promise<AdminOverview> {
             (select coalesce(jsonb_agg(n.note order by n.created_at desc), '[]'::jsonb)
                from helped_marks n where n.breadcrumb_id = b.id and n.note is not null) as thanks_notes
        from breadcrumbs b join contributors c on c.id = b.contributor_id
-      order by b.kind desc, b.rank_score desc limit 200`,
+      order by b.station_id, b.kind desc, b.rank_score desc limit 400`,
   );
   const breadcrumbs: Breadcrumb[] = crumbRows.map(mapBreadcrumb);
   const sessionRows = await db.query(
-    `select s.id, s.group_tag, (select c.display_name from contributors c where c.session_id = s.id) as guest_name, s.prototype_version, s.baseline_mode, s.created_at, s.completed_at, s.override_active,
+    `select s.id, s.group_tag, (select c.display_name from contributors c where c.session_id = s.id) as guest_name, s.prototype_version, s.baseline_mode, s.gym, s.round, s.created_at, s.completed_at, s.override_active,
             (select count(*)::int from survey_responses r where r.session_id = s.id) as answers
        from sessions s order by s.created_at desc limit 30`,
   );
@@ -119,6 +119,8 @@ async function overview(db: Db): Promise<AdminOverview> {
     guest_name: (r.guest_name as string | null) ?? null,
     prototype_version: r.prototype_version as AdminSessionRow['prototype_version'],
     baseline_mode: Boolean(r.baseline_mode),
+    gym: r.gym as AdminSessionRow['gym'],
+    round: Number(r.round) === 2 ? 2 : 1,
     created_at: new Date(r.created_at as string).toISOString(),
     completed_at: r.completed_at ? new Date(r.completed_at as string).toISOString() : null,
     override_active: Boolean(r.override_active),

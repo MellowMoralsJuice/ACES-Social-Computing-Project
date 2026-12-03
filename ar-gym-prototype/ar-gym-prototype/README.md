@@ -41,9 +41,9 @@ npm run dev:https
 
 This serves on your LAN with a self-signed certificate. Open the `https://192.168.x.x:5173` address it prints on a phone on the same wifi and accept the certificate warning once.
 
-### The two starting audio clips (edge-tts, build time only)
+### The starting audio clips (edge-tts, build time only)
 
-The seed has two audio tips, Maya and Dev. Their sound files are generated once with [edge-tts](https://github.com/rany2/edge-tts) (Microsoft's online voices) and committed. **The app never calls edge-tts or Microsoft at run time**; it only plays the two mp3 files.
+Each gym's seed has two audio tips: Maya and Dev in the established gym, Jess and Omar in the new gym (see section 3, "The two-round study"). The script writes all four files (`maya.mp3`, `dev.mp3`, `jess.mp3`, `omar.mp3`); the paragraphs below describe the first two and apply to all four. Their sound files are generated once with [edge-tts](https://github.com/rany2/edge-tts) (Microsoft's online voices) and committed. **The app never calls edge-tts or Microsoft at run time**; it only plays the two mp3 files.
 
 ```bash
 npm run audio:generate     # runs scripts/generate-audio.sh
@@ -86,7 +86,7 @@ cp .env.example .env.local      # then paste your values into .env.local
 npm run db:setup
 ```
 
-You should see `Applied: 001_init.sql` and a seed line ending `6 breadcrumbs (4 text, 2 audio)`. It is safe to run again.
+You should see `Applied: 001_init.sql`, `Applied: 002_gyms.sql` and a seed line ending `20 breadcrumbs (16 text, 4 audio)`: ten per gym. It is safe to run again. **If your database was set up before the two-gym study was added, run `npm run db:setup` once more**: it adds the gym columns and the second gym's tips without touching existing sessions or answers.
 
 **If the database was created by an earlier version of this prototype** (hologram, hotspots or roles), `db:setup` stops and says so. The breadcrumb model changed too much to patch in place, so rebuild it: export the CSV or run `npm run db:backup` if you want the old data, then `npm run db:reset -- --yes`. The built-in local database rebuilds itself automatically.
 
@@ -143,6 +143,30 @@ The participant experience runs start to finish if the panel is never opened. Co
 
 The panel is deliberately plain. It lists every breadcrumb (text, then audio) with its live freshness, votes, and any thank-you notes. There are no feedback-mode controls any more. A banner appears whenever hand-steering is active (time fast-forwarded, or a pin), and sessions running at that time are flagged in the results.
 
+### The two-round study (two gyms)
+
+The station exists in two versions. Each participant sees both, and the survey answers are compared.
+
+|                        | Gym A: established                                                  | Gym B: new gym                                                        |
+| ---------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Who wrote the tips     | trainers and experienced members                                    | mostly novices                                                        |
+| What the tips are like | specific and usable ("Stack your wrists right over your elbows...") | vague or anecdotal ("It feels wobbly at first but it gets easier...") |
+| Everything else        | identical                                                           | identical                                                             |
+
+**Only the words differ.** Gym B is built as a mirror of gym A (`NEW_GYM_TIPS` in `shared/seed.ts`): tip for tip it has the same kind (text or audio), the same Loaf badge and Verified check, one flagged tip with a warning, the same votes and Helped counts, the same tags and the same age. So the two gyms rank, fade and time-skip identically (the table in section 5 holds for both), and a difference in the answers can only come from what the tips say. A unit test fails if the two drift apart. Edit the wording of gym B's tips freely; change a count or a badge in gym A and gym B follows by itself.
+
+**Run it with the two order links.** One link runs both gyms back to back on one phone:
+
+1. Welcome, then the first gym, then the full survey.
+2. A handover screen: "Next: the same station at a different gym."
+3. The second gym, then a shorter survey: the two questions about the person are not asked again, and one is added, "Which one had the more helpful tips?" (first gym / second gym / about the same, with an optional why).
+
+Give half your participants `/?order=ab` and the other half `/?order=ba`, so that getting used to the app is not mistaken for better tips. Nothing on screen says which gym is which or how they differ; the links say only "a" and "b". If you want participants to know the setting ("this gym opened last month"), say it yourselves, and say the matching line for both gyms.
+
+Each round is its own session. Both carry the same `participant_id`, plus `gym` (`established` or `new`) and `round` (1 or 2), in the admin panel, the results view and every CSV. The results view shows a column of average scores per gym as soon as anyone has been to gym B. For the comparison question, "the first gym" means that participant's round 1: read it together with the `gym` column.
+
+Votes and tips a participant adds stay in the gym they were made in. **Reset time and restore** puts both gyms back to their starting state.
+
 ### Participant links
 
 | Link                                 | Use                                                                 |
@@ -151,6 +175,8 @@ The panel is deliberately plain. It lists every breadcrumb (text, then audio) wi
 | `/?group=novice` or `/?group=expert` | The same experience, with the session silently tagged for analysis. |
 | `/?s=shoulder-press`                 | Station QR code                                                     |
 | `/?baseline=1`                       | Plain-text baseline (one static tip card)                           |
+| `/?order=ab` or `/?order=ba`         | The two-round study: both gyms back to back, in that order          |
+| `/?gym=a` or `/?gym=b`               | One gym by itself, for rehearsing (a = established, b = new)        |
 
 `group` can be any short word (lowercase letters, digits, `-`, `_`, up to 24 characters). The participant never sees it and it changes nothing they can do; it shows up in the admin panel, the results view and the CSV. The survey also asks everyone "How experienced are you in a gym?", so you get self-reported experience whether or not you use tagged links.
 
@@ -162,7 +188,7 @@ A phone picks up where it left off after a refresh (including mid-survey), but o
 
 Open `/admin/results`, enter the PIN.
 
-- **Download CSV**: one row per participant with the group tag, prototype version, baseline flag, the admin-override flag, the logged behavior (tab opened first, tabs opened, seconds per tab, tips viewed, audio plays, seconds of audio listened to, clips finished, transcripts opened, votes cast, thanks sent, thank-you notes sent, See more used, filter used, tips added and of which kind, reacted to a Loaf-badged tip, reacted to a flagged tip, time-skip seen, which breadcrumbs faded) and one column per survey question.
+- **Download CSV**: one row per session (so two rows for someone who did both gyms, joined by `participant_id`) with the group tag, prototype version, baseline flag, the gym, the round, the participant id, the admin-override flag, the logged behavior (tab opened first, tabs opened, seconds per tab, tips viewed, audio plays, seconds of audio listened to, clips finished, transcripts opened, votes cast, thanks sent, thank-you notes sent, See more used, filter used, tips added and of which kind, reacted to a Loaf-badged tip, reacted to a flagged tip, time-skip seen, which breadcrumbs faded) and one column per survey question.
 - **Answers, long format**: one row per answer.
 - **Raw behavior log**: every event with its timestamp and metadata.
 
@@ -192,7 +218,7 @@ support   = max(0, useful - not useful) + helped
 ```
 
 - Useful +12, Not useful -15, Helped me +8, someone else leaving the same tip +8. Each re-bases the score and restarts the clock.
-- States: **fresh** 60 and up, **fading** 35 to 60 (dimmer), **stale** 15 to 35 (grey, blurred, dashed, smaller), **gone** under 15 (collapses out of the list; still in the database).
+- States: **fresh** 60 and up, **fading** 35 to 60 (flatter card, slightly muted color), **stale** 15 to 35 (no fill, dashed outline, grey accents; the words stay readable and are never blurred), **gone** under 15 (collapses out of the list; still in the database).
 - `elapsed` runs on the virtual clock: real time + `settings.virtual_clock_offset_seconds`. Fast-forward changes that one number.
 - Pins are applied in the same calculation: `keep_fresh` reads as 100; `force_stale` reads as aged-out once any skip is in effect.
 - Ranking (`rank_score`, stored and refreshed whenever a vote lands, indexed with station and kind): freshness + votes + thanks, +10 verified, +5 Loaf, -15 flagged. A flagged tip keeps its warning label and drops down the list; it is never deleted.
@@ -201,18 +227,22 @@ support   = max(0, useful - not useful) + helped
 
 ### The seed, and what each time-skip does to it (normal busyness)
 
-Exactly six breadcrumbs: four text, two audio. Rehearse with this table.
+Exactly ten breadcrumbs per gym: eight text, two audio. The table shows gym A (established); gym B (new) has a matching tip in every row with the same numbers, so it behaves the same. Rehearse with this table. The Text rows are in the order the tab shows them at the start; the tab shows the top three and the rest are behind **See more**.
 
 | Breadcrumb                                                                  | Tab   | Start     | +1 day    | +1 week       | +1 month  |
 | --------------------------------------------------------------------------- | ----- | --------- | --------- | ------------- | --------- |
 | Coach Priya, "Stack your wrists right over your elbows..." (Loaf, verified) | Text  | 100 fresh | 98 fresh  | 88 fresh      | 59 fading |
 | Big Rick, "Lock your elbows out hard..." (popular, flagged with a warning)  | Text  | 98 fresh  | 96 fresh  | 86 fresh      | 55 fading |
+| Aisha, "Keep your elbows a little in front of you..." (liked a while ago)   | Text  | 67 fresh  | 66 fresh  | **57 fading** | 32 stale  |
+| Sam, "Rest the dumbbells on your knees, then kick them up..."               | Text  | 66 fresh  | 65 fresh  | **56 fading** | 33 stale  |
+| Nina, "Feet flat on the floor, and keep your lower back against the pad."   | Text  | 70 fresh  | 67 fresh  | **55 fading** | 26 stale  |
 | Tomás, "Start lighter than you think..." (middling, a few votes)            | Text  | 62 fresh  | 59 fading | **44 fading** | **gone**  |
+| Leo, "If your wrists bend back, the weight is too heavy..."                 | Text  | 54 fading | 52 fading | 41 fading     | 17 stale  |
 | Guest 3, "I set the bench back one notch..." (ignored and old, 0 votes)     | Text  | 28 stale  | 25 stale  | **gone**      | gone      |
 | Maya, audio (Loaf, verified, fresh)                                         | Audio | 100 fresh | 98 fresh  | 88 fresh      | 59 fading |
 | Dev, audio (old, 0 helped)                                                  | Audio | 45 fading | 41 fading | **23 stale**  | **gone**  |
 
-So the Breadcrumbs button reads 6 at the start (Text 4, Audio 2); after one week Text drops to 3; after one month Text is 2 and Audio is 1. Numbers drift down slightly the longer it has been since the seed was applied (Tomás's tip starts only just "fresh"), so press **Reset time and restore** before each participant.
+So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one week Text drops to 7; after one month Text is 6 and Audio is 1. The top three of the Text tab at the start is Coach Priya (trusted), Big Rick (flagged) and Aisha (an ordinary tip that dims after a week); Tomás and Guest 3 are now behind See more. Numbers drift down slightly the longer it has been since the seed was applied (Tomás's tip starts only just "fresh"), so press **Reset time and restore** before each participant.
 
 **The scripted skip.** After a participant has had tips on screen for 20 seconds, their phone shows "One week later" and the tips re-read against the new time. This skip belongs to that phone only, so several participants can run at once. Turn it off in the admin panel under Scripted time-skip. **Reset time and restore** also clears it on phones that are mid-session.
 
@@ -284,7 +314,7 @@ So the Breadcrumbs button reads 6 at the start (Text 4, Audio 2); after one week
 
 Tested here:
 
-- **110 automated tests pass** (`npm test`): the decay math and the seed table above, pins, ranking, top-3 / See more / filters / new tips on top / faded tips, duplicate hashing, the survey rules and its behavior-based branches, the behavior summary (tabs, audio plays and seconds listened), and every API route: the six seeds and their transcripts, anonymous sessions with guest names and optional group tags, one vote and one thanks per participant, thank-you notes (length cap, set once, visible only to the author, none on your own tip), posting text, uploading a recording (type list, file-header check, 1 MB cap, 20-second cap, rate limit, per-session cap), playing it back whole and in byte ranges, the read-aloud audio tip, input validation, PIN auth, time-skip without row rewrites, admin actions, results and CSV, and the refusal to run on an old schema.
+- **121 automated tests pass** (`npm test`), including that the new gym mirrors the established one tip for tip, that each gym lists only its own tips, and that a person's two rounds share a participant id: the decay math and the seed table above, pins, ranking, top-3 / See more / filters / new tips on top / faded tips, duplicate hashing, the survey rules and its behavior-based branches, the behavior summary (tabs, audio plays and seconds listened), and every API route: the ten seeds and the two transcripts, anonymous sessions with guest names and optional group tags, one vote and one thanks per participant, thank-you notes (length cap, set once, visible only to the author, none on your own tip), posting text, uploading a recording (type list, file-header check, 1 MB cap, 20-second cap, rate limit, per-session cap), playing it back whole and in byte ranges, the read-aloud audio tip, input validation, PIN auth, time-skip without row rewrites, admin actions, results and CSV, and the refusal to run on an old schema.
 - **91 checks in a headless phone-sized browser, with no console errors**, using a stand-in camera picture and the browser's fake microphone:
   - **Landscape (844 x 390):** welcome, "Put on the glasses", the power-on, the closed state (station label, Breadcrumbs button with count, Finish, nothing else), the panel at 45% of the lens with no tab preselected, both tabs, top 3 and See more, the flagged warning, voting, Helped me and a one-tap thank-you, adding a text tip, recording, listening back, re-recording and posting an audio tip, playing the stored recording, a second phone seeing the new tip arrive without a reload, the author seeing a thank-you, the scripted "One week later" after 20 seconds, Finish, the whole survey with the right follow-ups, and the thank-you screen.
   - **Portrait (390 x 844):** not blocked, full-screen camera, no frame, the dismissible "turn your phone" hint, the bottom sheet, swipe down to close, recording and posting, the survey, and turning to landscape mid-survey without losing the place.

@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../../shared/defaults';
 import { applyInteraction, freshnessAt, rankScore, virtualNowMs, type DecayClock } from '../../shared/decay';
-import { SEED_BREADCRUMBS, SEED_CONTRIBUTORS, STATION, seedTextHash } from '../../shared/seed';
+import { GYMS, SEED_CONTRIBUTORS, STATIONS, seedFor, seedTextHash } from '../../shared/seed';
 import type {
   Breadcrumb,
   BreadcrumbsResponse,
@@ -37,18 +37,25 @@ interface CachedContent {
   saved_at: number;
 }
 
-/** Bundled copy of the seed, used only if this phone has never reached the server. */
-function bundledContent(): CachedContent {
+/** Each gym's station is cached separately, so one gym's tips never show up in the other. */
+function contentKey(stationCode: string): string {
+  return `${KEYS.content}.${stationCode}`;
+}
+
+/** Bundled copy of one gym's seed, used only if this phone has never reached the server. */
+function bundledContent(stationCode: string): CachedContent {
   const now = Date.now();
   const hour = 3_600_000;
+  const gym = GYMS.find((g) => STATIONS[g].code === stationCode) ?? 'established';
+  const station = STATIONS[gym];
   return {
-    station: STATION,
+    station,
     saved_at: now,
-    breadcrumbs: SEED_BREADCRUMBS.map((b) => {
+    breadcrumbs: seedFor(gym).map((b) => {
       const c = SEED_CONTRIBUTORS.find((x) => x.id === b.contributor_id)!;
       return {
         id: b.id,
-        station_id: STATION.id,
+        station_id: station.id,
         kind: b.kind,
         body: b.body,
         audio_url: b.audio_url,
@@ -107,11 +114,14 @@ export interface Gym {
 
 export function useGym(session: SessionInfo | null, stationCode: string): Gym {
   const cached = useMemo(() => {
-    const saved = loadJson<CachedContent>(KEYS.content);
-    return saved && saved.breadcrumbs?.length ? saved : bundledContent();
-  }, []);
+    const saved = loadJson<CachedContent>(contentKey(stationCode));
+    return saved && saved.breadcrumbs?.length && saved.station?.code === stationCode ? saved : bundledContent(stationCode);
+  }, [stationCode]);
   const [station, setStation] = useState<Station>(cached.station);
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>(cached.breadcrumbs);
+  // The station this hook is showing right now. An answer for another station (one that was
+  // still on its way when the participant moved to their second gym) is dropped.
+  const codeRef = useRef(stationCode);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [skipSeconds, setSkipSeconds] = useState(session?.clock_skip_seconds ?? 0);
   const [offline, setOffline] = useState(false);
@@ -132,6 +142,7 @@ export function useGym(session: SessionInfo | null, stationCode: string): Gym {
     try {
       const query = `station=${encodeURIComponent(stationCode)}${sessionId ? `&session_id=${sessionId}` : ''}`;
       const data = await api.get<BreadcrumbsResponse>(`/api/breadcrumbs?${query}`);
+      if (codeRef.current !== stationCode) return;
       contentRev.current = data.content_rev;
       setBreadcrumbs(data.breadcrumbs);
       setOffline(false);
@@ -163,6 +174,16 @@ export function useGym(session: SessionInfo | null, stationCode: string): Gym {
     }
   }, [sessionId, loadBreadcrumbs]);
 
+  // Moving to the other gym (round 2 of a two-round link): swap to that station's own content.
+  useEffect(() => {
+    if (codeRef.current === stationCode) return;
+    codeRef.current = stationCode;
+    contentRev.current = -1;
+    loadingContent.current = false;
+    setStation(cached.station);
+    setBreadcrumbs(cached.breadcrumbs);
+  }, [stationCode, cached]);
+
   // First load: the station (it rarely changes), then breadcrumbs and state.
   useEffect(() => {
     let cancelled = false;
@@ -182,8 +203,10 @@ export function useGym(session: SessionInfo | null, stationCode: string): Gym {
   // Keep the browser cache current so the next (possibly offline) start has content.
   useEffect(() => {
     if (breadcrumbs.length === 0) return;
+    // Mid-swap the two can briefly disagree; never save one gym's tips under the other's name.
+    if (breadcrumbs.some((b) => b.station_id !== station.id)) return;
     const content: CachedContent = { station, breadcrumbs, saved_at: Date.now() };
-    saveJson(KEYS.content, content);
+    saveJson(contentKey(station.code), content);
   }, [station, breadcrumbs]);
 
   // A new session resets the per-phone skip.

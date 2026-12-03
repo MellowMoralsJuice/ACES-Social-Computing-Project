@@ -11,7 +11,20 @@ import {
   virtualNowMs,
   type DecayClock,
 } from '../shared/decay';
-import { DEV_SCRIPT, MAYA_SCRIPT, SEED_BREADCRUMBS, SEED_CONTRIBUTORS } from '../shared/seed';
+import {
+  DEV_SCRIPT,
+  FLAG_WARNING,
+  JESS_SCRIPT,
+  MAYA_SCRIPT,
+  OMAR_SCRIPT,
+  SEED_BREADCRUMBS as ALL_SEEDS,
+  SEED_CONTRIBUTORS,
+  flagWarningFor,
+  seedFor,
+} from '../shared/seed';
+
+/** The established gym's tips; the new gym is checked against them further down. */
+const SEED_BREADCRUMBS = seedFor('established');
 import type { Busyness, DecayFields } from '../shared/types';
 
 const NOW = Date.UTC(2026, 10, 13, 18, 0, 0);
@@ -147,6 +160,11 @@ describe('seed mix produces the rehearsed time-skip outcome (README table)', () 
     expect(stateAfter('middling', 0)).toBe('fresh');
     expect(stateAfter('ignored-audio', 0)).toBe('fading'); // Dev's old clip: "fading"
     expect(stateAfter('ignored-old', 0)).toBe('stale');
+    // The four newer text tips: three ordinary fresh ones and one that is already dim.
+    expect(stateAfter('elbow-path', 0)).toBe('fresh');
+    expect(stateAfter('setup-kickup', 0)).toBe('fresh');
+    expect(stateAfter('back-and-feet', 0)).toBe('fresh');
+    expect(stateAfter('wrist-grip', 0)).toBe('fading');
   });
 
   it('+1 day: nothing dramatic', () => {
@@ -163,6 +181,10 @@ describe('seed mix produces the rehearsed time-skip outcome (README table)', () 
     expect(stateAfter('middling', 7)).toBe('fading');
     expect(stateAfter('ignored-audio', 7)).toBe('stale');
     expect(stateAfter('ignored-old', 7)).toBe('gone');
+    // The newer text tips all dim, and none of them leaves yet.
+    for (const nickname of ['elbow-path', 'setup-kickup', 'back-and-feet', 'wrist-grip']) {
+      expect(stateAfter(nickname, 7)).toBe('fading');
+    }
   });
 
   it('+1 month: the middling tip has faded out too, and so has the ignored clip', () => {
@@ -171,6 +193,10 @@ describe('seed mix produces the rehearsed time-skip outcome (README table)', () 
     expect(stateAfter('ignored-old', 30)).toBe('gone');
     expect(['fresh', 'fading']).toContain(stateAfter('popular', 30));
     expect(['fresh', 'fading']).toContain(stateAfter('fresh-audio', 30));
+    // The newer text tips are stale but still in the list.
+    for (const nickname of ['elbow-path', 'setup-kickup', 'back-and-feet', 'wrist-grip']) {
+      expect(stateAfter(nickname, 30)).toBe('stale');
+    }
   });
 
   it('a packed gym tightens decay: the middling tip is already stale after a week', () => {
@@ -178,12 +204,23 @@ describe('seed mix produces the rehearsed time-skip outcome (README table)', () 
     expect(packed).toBe('stale');
   });
 
-  it('keeps the seed small and deliberate: exactly 6 tips, 4 text and 2 audio, one flagged', () => {
-    expect(SEED_BREADCRUMBS).toHaveLength(6);
+  it('keeps the seed small and deliberate: exactly 10 tips, 8 text and 2 audio, one flagged, one trusted text tip', () => {
+    expect(SEED_BREADCRUMBS).toHaveLength(10);
     expect(SEED_BREADCRUMBS.map((b) => b.nickname).sort()).toEqual(
-      ['fresh-audio', 'ignored-audio', 'ignored-old', 'middling', 'popular', 'popular-flagged'].sort(),
+      [
+        'fresh-audio',
+        'ignored-audio',
+        'ignored-old',
+        'middling',
+        'popular',
+        'popular-flagged',
+        'setup-kickup',
+        'elbow-path',
+        'back-and-feet',
+        'wrist-grip',
+      ].sort(),
     );
-    expect(SEED_BREADCRUMBS.filter((b) => b.kind === 'text')).toHaveLength(4);
+    expect(SEED_BREADCRUMBS.filter((b) => b.kind === 'text')).toHaveLength(8);
     expect(SEED_BREADCRUMBS.filter((b) => b.kind === 'audio')).toHaveLength(2);
     expect(SEED_BREADCRUMBS.filter((b) => b.is_flagged).map((b) => b.nickname)).toEqual(['popular-flagged']);
     for (const b of SEED_BREADCRUMBS) {
@@ -199,6 +236,10 @@ describe('seed mix produces the rehearsed time-skip outcome (README table)', () 
     expect(author('fresh-audio')).toMatchObject({ display_name: 'Maya', has_loaf_badge: true });
     expect(author('ignored-audio')).toMatchObject({ display_name: 'Dev', has_loaf_badge: false });
     expect(author('ignored-old').display_name).toMatch(/^Guest/);
+    // Coach Priya's stays the only text tip with a Loaf author or a Verified check.
+    const text = SEED_BREADCRUMBS.filter((b) => b.kind === 'text');
+    expect(text.filter((b) => b.is_verified).map((b) => b.nickname)).toEqual(['popular']);
+    expect(text.filter((b) => author(b.nickname).has_loaf_badge).map((b) => b.nickname)).toEqual(['popular']);
   });
 
   it('each audio seed stores its spoken script as the transcript', () => {
@@ -225,6 +266,66 @@ describe('seed mix produces the rehearsed time-skip outcome (README table)', () 
     expect(script).toContain('en-US-GuyNeural');
     expect(script).toContain('public/audio/maya.mp3');
     expect(script).toContain('public/audio/dev.mp3');
+    expect(script).toContain(JESS_SCRIPT);
+    expect(script).toContain(OMAR_SCRIPT);
+    expect(script).toContain('public/audio/jess.mp3');
+    expect(script).toContain('public/audio/omar.mp3');
+  });
+});
+
+describe('the new gym mirrors the established gym in everything but the words', () => {
+  const fresh = seedFor('new');
+  const author = (contributorId: string) => SEED_CONTRIBUTORS.find((c) => c.id === contributorId)!;
+
+  it('has one tip for every established tip, and no id or author in common', () => {
+    expect(ALL_SEEDS).toHaveLength(20);
+    expect(fresh).toHaveLength(SEED_BREADCRUMBS.length);
+    expect(new Set(ALL_SEEDS.map((b) => b.id)).size).toBe(20);
+    expect(new Set(ALL_SEEDS.map((b) => b.nickname)).size).toBe(20);
+    const established = new Set(SEED_BREADCRUMBS.map((b) => b.contributor_id));
+    expect(fresh.some((b) => established.has(b.contributor_id))).toBe(false);
+    expect(new Set(SEED_CONTRIBUTORS.map((c) => c.display_name)).size).toBe(SEED_CONTRIBUTORS.length);
+  });
+
+  it('copies kind, badges, flag, votes, thanks, tags, length and age tip for tip', () => {
+    for (const twin of fresh) {
+      const original = SEED_BREADCRUMBS.find((b) => `new-${b.nickname}` === twin.nickname)!;
+      expect(original, twin.nickname).toBeDefined();
+      for (const field of [
+        'kind',
+        'is_verified',
+        'is_flagged',
+        'useful_count',
+        'not_useful_count',
+        'helped_count',
+        'tags',
+        'base_freshness',
+        'lastInteractionHoursAgo',
+        'createdHoursAgo',
+        'audio_seconds',
+      ] as const) {
+        expect(twin[field], `${twin.nickname} ${field}`).toEqual(original[field]);
+      }
+      expect(author(twin.contributor_id).has_loaf_badge, twin.nickname).toBe(author(original.contributor_id).has_loaf_badge);
+      // Only the words differ, and they do differ.
+      expect(twin.body).not.toBe(original.body);
+      expect(twin.body.length).toBeLessThanOrEqual(original.kind === 'text' ? 140 : 400);
+    }
+  });
+
+  it('each flagged tip carries a warning that fits it', () => {
+    const flagged = (gym: 'established' | 'new') => seedFor(gym).find((b) => b.is_flagged)!;
+    expect(flagWarningFor(flagged('established').id)).toBe(FLAG_WARNING);
+    expect(flagWarningFor(flagged('new').id)).toMatch(/^Popular, but trainers suggest/);
+    expect(flagWarningFor(flagged('new').id)).not.toBe(FLAG_WARNING);
+    // A participant's own tip, flagged later by hand, gets the default wording.
+    expect(flagWarningFor('not-a-seed-id')).toBe(FLAG_WARNING);
+  });
+
+  it('the new gym has its own two audio scripts and files', () => {
+    const audio = fresh.filter((b) => b.kind === 'audio');
+    expect(audio.map((b) => b.body)).toEqual([JESS_SCRIPT, OMAR_SCRIPT]);
+    expect(audio.map((b) => b.audio_url)).toEqual(['/audio/jess.mp3', '/audio/omar.mp3']);
   });
 });
 
@@ -259,6 +360,11 @@ describe('ranking', () => {
     expect(scoreOf('popular')).toBeGreaterThan(scoreOf('popular-flagged'));
     expect(scoreOf('popular-flagged')).toBeGreaterThan(scoreOf('middling'));
     expect(scoreOf('middling')).toBeGreaterThan(scoreOf('ignored-old'));
+    // The newer text tips all sit below the flagged one, so the top three stays trusted, flagged, one ordinary tip.
+    for (const nickname of ['elbow-path', 'setup-kickup', 'back-and-feet', 'wrist-grip']) {
+      expect(scoreOf('popular-flagged')).toBeGreaterThan(scoreOf(nickname));
+      expect(scoreOf(nickname)).toBeGreaterThan(scoreOf('ignored-old'));
+    }
     // Audio tab
     expect(scoreOf('fresh-audio')).toBeGreaterThan(scoreOf('ignored-audio'));
   });

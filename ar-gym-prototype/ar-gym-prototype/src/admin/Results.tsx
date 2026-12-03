@@ -23,8 +23,20 @@ const WHEN_NOTE: Record<NonNullable<SurveyQuestion['when']>, string> = {
 };
 
 function who(session: ResultsSession): string {
-  return session.baseline_mode ? 'baseline' : (session.group ?? 'no tag');
+  return session.baseline_mode ? 'baseline' : `${session.group ?? 'no tag'} · gym ${session.gym === 'new' ? 'B' : 'A'}`;
 }
+
+/** Columns of the score tables: everyone, each gym of the two-round study, then each group tag. */
+interface Column {
+  key: string;
+  label: string;
+  has: (session: ResultsSession) => boolean;
+}
+
+const GYM_COLUMNS: Column[] = [
+  { key: 'gym:established', label: 'Gym A (established)', has: (s) => s.gym === 'established' },
+  { key: 'gym:new', label: 'Gym B (new)', has: (s) => s.gym === 'new' },
+];
 
 function average(sessions: ResultsSession[], key: string): { mean: number | null; n: number } {
   const values = sessions.map((s) => Number(s.answers[key])).filter((n) => Number.isFinite(n) && n >= 1 && n <= 5);
@@ -83,6 +95,15 @@ function View({ token, signOut }: { token: string; signOut: () => void }) {
   const baseline = sessions.filter((s) => s.baseline_mode);
   // One column for everyone, then one per group tag that actually appears in the data.
   const groups = ['all', ...Array.from(new Set(full.map((s) => s.group).filter((g): g is string => Boolean(g)))).sort()];
+  // The gym columns appear once anyone has been to the new gym.
+  const columns: Column[] = [
+    ...(full.some((s) => s.gym === 'new') ? GYM_COLUMNS : []),
+    ...groups.map((group) => ({
+      key: `group:${group}`,
+      label: group === 'all' ? 'All (full version)' : `Group: ${group}`,
+      has: (s: ResultsSession) => inGroup(s, group),
+    })),
+  ];
 
   const exportCsv = async (kind: 'sessions' | 'events' | 'responses') => {
     try {
@@ -179,8 +200,8 @@ function View({ token, signOut }: { token: string; signOut: () => void }) {
             <thead>
               <tr>
                 <th>Question</th>
-                {groups.map((group) => (
-                  <th key={group}>{group === 'all' ? 'All (full version)' : `Group: ${group}`}</th>
+                {columns.map((column) => (
+                  <th key={column.key}>{column.label}</th>
                 ))}
                 <th>Baseline</th>
               </tr>
@@ -189,13 +210,10 @@ function View({ token, signOut }: { token: string; signOut: () => void }) {
               {ratings.map((q) => (
                 <tr key={q.key}>
                   <td>{q.prompt}</td>
-                  {groups.map((group) => {
-                    const { mean, n } = average(
-                      full.filter((s) => inGroup(s, group)),
-                      q.key,
-                    );
+                  {columns.map((column) => {
+                    const { mean, n } = average(full.filter(column.has), q.key);
                     return (
-                      <td key={group}>
+                      <td key={column.key}>
                         <strong>{mean === null ? '-' : mean.toFixed(1)}</strong> <small>n={n}</small>
                         <Bar value={mean} />
                       </td>
@@ -299,6 +317,7 @@ function View({ token, signOut }: { token: string; signOut: () => void }) {
                       {who(s)}
                       <br />
                       <small>
+                        {s.baseline_mode ? '' : `gym ${s.gym === 'new' ? 'B' : 'A'} · round ${s.round} · `}
                         {s.prototype_version.replace('_', ' ')} ·{' '}
                         {new Date(s.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </small>

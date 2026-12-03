@@ -34,6 +34,12 @@ export interface SurveyQuestion {
   when?: 'posted' | 'not_posted' | 'played_audio' | 'no_audio';
   /** Hidden in the plain-text baseline, which has no panel, audio, badges, votes or fading to ask about. */
   fullOnly?: boolean;
+  /**
+   * For the two-round study, where one person answers the survey twice.
+   *  - 'first':  about the person, not the gym, so it is asked in their first round only
+   *  - 'second': compares the two gyms, so it is asked in their second round only
+   */
+  round?: 'first' | 'second';
 }
 
 function options(...labels: string[]): Array<{ value: string; label: string }> {
@@ -53,12 +59,14 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
     type: 'rating',
     prompt: 'Before today, how comfortable were you in a gym?',
     scale: ['Not at all', 'Very'],
+    round: 'first',
   },
   {
     key: 'gym_experience',
     type: 'choice',
     prompt: 'How experienced are you in a gym?',
     options: options('Brand new', 'Some experience', 'Experienced'),
+    round: 'first',
   },
 
   // --- What they did and understood ----------------------------------------------------
@@ -89,6 +97,12 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
     prompt: 'When time jumped ahead, how did you react to the tips changing?',
     options: options('Expected it', 'Surprised but fine', 'Confused', 'Did not notice'),
     fullOnly: true,
+  },
+  {
+    key: 'tips_helpful',
+    type: 'rating',
+    prompt: 'How helpful were the tips you saw?',
+    scale: ['Not at all', 'Very'],
   },
   {
     key: 'trust',
@@ -135,6 +149,16 @@ export const SURVEY_QUESTIONS: SurveyQuestion[] = [
   },
   { key: 'audio_why_not', type: 'text', prompt: 'You did not play an audio tip. Why not?', when: 'no_audio', fullOnly: true },
 
+  // --- Second round only: the two gyms side by side ------------------------------------------
+  {
+    key: 'gym_compare',
+    type: 'choice',
+    prompt: 'You have now seen two gyms. Which one had the more helpful tips?',
+    options: options('The first gym', 'The second gym', 'About the same'),
+    followUp: 'What made the difference?',
+    round: 'second',
+  },
+
   // --- Closing ---------------------------------------------------------------------------
   { key: 'most_confusing', type: 'text', prompt: 'What was the one most confusing moment?' },
   { key: 'one_change', type: 'text', prompt: 'What is the one thing you would change?' },
@@ -145,15 +169,19 @@ export const SURVEY_KEYS: string[] = SURVEY_QUESTIONS.flatMap((q) => (q.followUp
 
 export const SURVEY_ANSWER_MAX_LENGTH = 600;
 
-/** The questions one participant sees. */
-export function questionsFor(baseline: boolean, facts: SurveyFacts): SurveyQuestion[] {
+/**
+ * The questions one participant sees. `round` is 1 unless this is the same person's second gym:
+ * then the questions about the person are not repeated and the comparison question is added.
+ */
+export function questionsFor(baseline: boolean, facts: SurveyFacts, round: 1 | 2 = 1): SurveyQuestion[] {
+  const inRound = (q: SurveyQuestion) => q.round === undefined || (q.round === 'first') === (round === 1);
   const applies = (when: SurveyQuestion['when']) =>
     when === undefined ||
     (when === 'posted' && facts.posted) ||
     (when === 'not_posted' && !facts.posted) ||
     (when === 'played_audio' && facts.playedAudio) ||
     (when === 'no_audio' && !facts.playedAudio);
-  return SURVEY_QUESTIONS.filter((q) => applies(q.when) && !(baseline && q.fullOnly));
+  return SURVEY_QUESTIONS.filter((q) => applies(q.when) && inRound(q) && !(baseline && q.fullOnly));
 }
 
 /** Is `answer` acceptable for question `key`? Used by the survey route. */

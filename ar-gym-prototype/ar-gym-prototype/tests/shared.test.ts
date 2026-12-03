@@ -211,11 +211,32 @@ describe('survey', () => {
     expect(new Set(SURVEY_QUESTIONS.map((q) => q.prompt)).size).toBe(SURVEY_QUESTIONS.length);
   });
 
-  it('is about 4 minutes: 13 or 14 screens depending on what the participant did', () => {
-    expect(questionsFor(false, NONE)).toHaveLength(13);
-    expect(questionsFor(false, { posted: false, playedAudio: true })).toHaveLength(13);
-    expect(questionsFor(false, { posted: true, playedAudio: false })).toHaveLength(14);
-    expect(questionsFor(false, BOTH)).toHaveLength(14);
+  it('is about 4 minutes: 14 or 15 screens depending on what the participant did', () => {
+    expect(questionsFor(false, NONE)).toHaveLength(14);
+    expect(questionsFor(false, { posted: false, playedAudio: true })).toHaveLength(14);
+    expect(questionsFor(false, { posted: true, playedAudio: false })).toHaveLength(15);
+    expect(questionsFor(false, BOTH)).toHaveLength(15);
+  });
+
+  it("a person's second gym skips the questions about them and adds the comparison", () => {
+    const first = questionsFor(false, NONE, 1).map((q) => q.key);
+    const second = questionsFor(false, NONE, 2).map((q) => q.key);
+    expect(first).toContain('gym_comfort');
+    expect(first).toContain('gym_experience');
+    expect(first).not.toContain('gym_compare');
+    expect(second).not.toContain('gym_comfort');
+    expect(second).not.toContain('gym_experience');
+    expect(second).toContain('gym_compare');
+    // Everything about the gym itself is asked both times, in the same order.
+    const perGym = (keys: string[]) => keys.filter((k) => !['gym_comfort', 'gym_experience', 'gym_compare'].includes(k));
+    expect(perGym(second)).toEqual(perGym(first));
+    expect(perGym(first)).toContain('tips_helpful');
+    expect(second.length).toBe(first.length - 1);
+    // The comparison never says which gym was which.
+    const compare = SURVEY_QUESTIONS.find((q) => q.key === 'gym_compare')!;
+    expect(JSON.stringify(compare).toLowerCase()).not.toMatch(/novice|trainer|established|new gym|experienced/);
+    expect(isValidAnswer('gym_compare', 'the_second_gym')).toBe(true);
+    expect(isValidAnswer('gym_compare', 'gym_b')).toBe(false);
   });
 
   it('asks nothing about the ghost, hologram, layers, form colors, tracking, hotspots, the camera flip or roles', () => {
@@ -254,6 +275,7 @@ describe('survey', () => {
       'glasses_natural',
       'faded_meaning',
       'skip_reaction',
+      'tips_helpful',
       'trust',
       'badge_or_warning',
       'helped_count',
@@ -310,7 +332,7 @@ describe('survey', () => {
       'audio_why_not',
     ])
       expect(keys, key).not.toContain(key);
-    expect(keys).toEqual(['gym_comfort', 'gym_experience', 'trust', 'most_confusing', 'one_change']);
+    expect(keys).toEqual(['gym_comfort', 'gym_experience', 'tips_helpful', 'trust', 'most_confusing', 'one_change']);
   });
 
   it('validates answers by question type', () => {
