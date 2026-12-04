@@ -28,7 +28,7 @@ export function isUnauthorized(error: unknown): boolean {
 }
 
 /** Download a CSV with the token in a header (so it never appears in a URL or history). */
-export async function downloadCsv(kind: 'sessions' | 'events' | 'responses', token: string): Promise<void> {
+export async function downloadCsv(kind: 'sessions' | 'events', token: string): Promise<void> {
   const response = await fetch(`/api/admin/results?format=csv&kind=${kind}`, { headers: { Authorization: `Bearer ${token}` } });
   if (!response.ok) throw new ApiFailure('Export failed. Try again.', response.status, 'export_failed');
   const blob = await response.blob();

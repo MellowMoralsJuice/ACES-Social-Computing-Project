@@ -1,5 +1,13 @@
 # Changelog
 
+## Goals onboarding, no in-app questionnaire, fixed QR codes
+
+- **Onboarding.** One screen after "Put on the glasses" and before the station: "What are you working toward?" with six goals (build muscle, get stronger, lose weight, build endurance, move and feel better, learn my way around). Pick any number, or skip. Stored on the session (`sessions.goals`, migration `003_goals.sql`), copied to the same person's second round so it is asked once, logged as a `goals_set` event, and shown in the admin panel, the results view and the CSV. It does not change which tips are shown. The baseline has the same question as a plain card.
+- **Questionnaire removed.** The survey screens, `/api/survey`, the "Start survey" admin buttons, the score / answer sections of the results view and the answers CSV are gone. Finish now ends the round directly and marks the session finished (`session_finished` event; `completed_at`). The `survey_responses` table and the `survey_*` settings columns are left in the database, unused, so earlier answers are not lost.
+- **Matching to an outside form.** The thank-you screen shows the participant's made-up name ("You were Guest 4 today."); the CSV has `guest_name`.
+- **QR codes on a fixed address.** `VITE_PUBLIC_URL`, else the Vercel production domain, else the Mac's `.local` name under `npm run dev:https`. The admin panel shows the address and can switch back to the page's own. The dev port is now strict (5173).
+- **Checked:** 114 tests, typecheck, lint and build pass; the order link, the portrait view, the baseline, the admin panel and the results view were run in headless Chrome against the dev server. Not checked on a physical phone, and `.local` addresses were not tried from an Android phone.
+
 ## Two-gym study, more starting tips, readable faded tips
 
 - **Two gyms, two rounds.** The station now exists as gym A (established: trainers and experienced members) and gym B (a new gym: mostly novices). Gym B mirrors gym A tip for tip (kind, badges, flag, votes, tags, age), so only what the tips say differs. `/?order=ab` and `/?order=ba` run both gyms back to back on one phone with a handover screen between them; `/?gym=a` and `/?gym=b` show one gym for rehearsing. Sessions record `gym`, `round` and a `participant_id` shared by a person's two rounds, in the admin panel, the results view (a score column per gym) and every CSV. New migration `002_gyms.sql`: run `npm run db:setup` once on an existing database.

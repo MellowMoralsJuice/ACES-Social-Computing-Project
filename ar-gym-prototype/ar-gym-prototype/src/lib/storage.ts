@@ -25,16 +25,14 @@ export function removeKey(key: string): void {
   }
 }
 
-/** Where one participant's in-progress survey answers are kept, so a refresh does not lose them. */
-export function surveyKey(sessionId: string): string {
-  return `argym.survey.${sessionId}`;
-}
-
 export const KEYS = {
-  session: 'argym.session.v3',
+  // v4: the stages changed (goals onboarding in, survey out).
+  session: 'argym.session.v4',
   // v4: breadcrumbs are text or audio; there are no hotspots, layers or roles.
   content: 'argym.content.v4',
   adminToken: 'argym.admin.v1',
+  /** true when the admin chose QR codes that point to the page's own address instead of the fixed one. */
+  qrPageAddress: 'argym.admin.qr-page-address',
   /** Session id of the participant who has already seen the one-time Loaf hint. */
   loafHint: 'argym.hint.loaf',
   /** Session id of the participant who dismissed "Turn your phone sideways". */

@@ -13,7 +13,6 @@ import helped from '../api/helped';
 import sessions from '../api/sessions';
 import state from '../api/state';
 import stations from '../api/stations';
-import survey from '../api/survey';
 import votes from '../api/votes';
 import { verifyToken } from '../api/_lib/auth';
 import type { Db } from '../api/_lib/db';
@@ -279,20 +278,17 @@ describe('two gyms: the same station with different tips', () => {
   it('the exports carry gym, round and participant id', async () => {
     const first = (await start({ gym: 'established' })).json;
     const second = (await start({ gym: 'new', after: first.id })).json;
-    await call(survey, {
-      method: 'POST',
-      body: { session_id: second.id, answers: [{ key: 'gym_compare', answer: 'the_first_gym' }], final: true },
-    });
+    await call(sessions, { method: 'POST', body: { session_id: second.id, finished: true } });
     const json = (await call<ResultsResponse>(adminResults, { token })).json.sessions;
     const row = json.find((x) => x.id === second.id)!;
     expect(row).toMatchObject({ gym: 'new', round: 2, participant_id: first.participant_id });
-    expect(row.answers.gym_compare).toBe('the_first_gym');
+    expect(row.completed_at).not.toBeNull();
     const csv = (await call(adminResults, { url: '/api/admin/results?format=csv', token })).text;
     const header = csv
       .replace(/^\uFEFF/, '')
       .split('\r\n')[0]
       .split(',');
-    for (const column of ['gym', 'round', 'participant_id', 'tips_helpful', 'gym_compare', 'gym_compare_why']) {
+    for (const column of ['gym', 'round', 'participant_id', 'guest_name', 'goals', 'finished_at']) {
       expect(header, column).toContain(column);
     }
     const line = csv
@@ -889,8 +885,6 @@ describe('admin panel', () => {
         'gym_busyness',
         'prototype_version',
         'session_epoch',
-        'survey_nonce',
-        'survey_session_id',
         'virtual_clock_offset_seconds',
       ].sort(),
     );
@@ -956,65 +950,80 @@ describe('admin panel', () => {
     expect((await newSession()).id).toBeTruthy();
   });
 
-  it('session reset bumps the epoch; Start survey targets a session', async () => {
+  it('session reset bumps the epoch; the survey controls are gone', async () => {
     const s = await newSession();
     const before = (await call<AdminOverview>(adminActions, { token })).json.settings;
-    let o = await admin({ type: 'start_survey', session_id: s.id });
-    expect(o.settings.survey_nonce).toBe(before.survey_nonce + 1);
-    expect(o.settings.survey_session_id).toBe(s.id);
-    o = await admin({ type: 'new_participant' });
+    const o = await admin({ type: 'new_participant' });
     expect(o.settings.session_epoch).toBe(before.session_epoch + 1);
-    expect(o.settings.survey_session_id).toBeNull();
+    const gone = await call(adminActions, { method: 'POST', body: { type: 'start_survey', session_id: s.id }, token });
+    expect(gone.status).toBe(400);
   });
 });
 
-describe('survey, behavior log, results and CSV', () => {
-  it('saves answers tagged with session and version; resubmitting replaces', async () => {
+describe('onboarding goals and finishing', () => {
+  const update = (body: Record<string, unknown>) => call(sessions, { method: 'POST', body });
+
+  it('a new session has no goals; the onboarding answer is stored in a fixed order without repeats', async () => {
     const s = await newSession();
-    const first = await call(survey, {
-      method: 'POST',
-      body: {
-        session_id: s.id,
-        answers: [
-          { key: 'gym_comfort', answer: 2 },
-          { key: 'trust_why', answer: '  the checkmark, mostly ' },
-          { key: 'most_confusing', answer: '' },
-        ],
-      },
-    });
-    expect(first.json.saved).toBe(2);
-    await call(survey, { method: 'POST', body: { session_id: s.id, answers: [{ key: 'gym_comfort', answer: 4 }], final: true } });
-    const rows = await db.query<{ question_key: string; answer: string }>(
-      'select question_key, answer from survey_responses where session_id = $1::uuid order by question_key',
-      [s.id],
-    );
-    expect(rows).toEqual([
-      { question_key: 'gym_comfort', answer: '4' },
-      { question_key: 'trust_why', answer: 'the checkmark, mostly' },
-    ]);
+    expect(s.goals).toEqual([]);
+    const res = await update({ session_id: s.id, goals: ['lose_weight', 'build_muscle', 'lose_weight'] });
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ goals: ['build_muscle', 'lose_weight'], finished: false });
     const overview = (await call<AdminOverview>(adminActions, { token })).json;
     const row = overview.sessions.find((x) => x.id === s.id)!;
-    expect(row.completed_at).not.toBeNull();
-    expect(row.answers).toBe(2);
+    expect(row.goals).toEqual(['build_muscle', 'lose_weight']);
+    expect(row.completed_at).toBeNull();
     expect(row.guest_name).toBe(s.contributor.display_name);
+    expect(row).not.toHaveProperty('answers');
     expect(row).not.toHaveProperty('role');
+    const logged = await db.query<{ metadata: Record<string, unknown> }>(
+      "select metadata from behavior_events where session_id = $1::uuid and event_type = 'goals_set'",
+      [s.id],
+    );
+    expect(logged).toHaveLength(1);
+    expect(logged[0].metadata).toMatchObject({ goals: ['build_muscle', 'lose_weight'], skipped: false });
   });
 
-  it('accepts the new questions; rejects unknown questions, out-of-range answers and the removed ones', async () => {
+  it('skipping is an empty list; unknown goals and unknown sessions are refused', async () => {
     const s = await newSession();
-    const post = (answers: unknown) => call(survey, { method: 'POST', body: { session_id: s.id, answers } });
-    expect((await post([{ key: 'gym_experience', answer: 'brand_new' }])).status).toBe(200);
-    expect((await post([{ key: 'first_tab', answer: 'audio' }])).status).toBe(200);
-    expect((await post([{ key: 'audio_vs_reading_why', answer: 'I could keep my eyes on the weights' }])).status).toBe(200);
-    expect((await post([{ key: 'favorite_color', answer: 'blue' }])).status).toBe(400);
-    expect((await post([{ key: 'gym_comfort', answer: 9 }])).status).toBe(400);
-    expect((await post([{ key: 'gym_experience', answer: 'olympian' }])).status).toBe(400);
-    expect((await post([{ key: 'first_tab', answer: 'hologram' }])).status).toBe(400);
-    for (const removed of ['ghost_helped', 'first_hotspot', 'camera_flip', 'form_colors_clear']) {
-      expect((await post([{ key: removed, answer: 4 }])).status, removed).toBe(400);
-    }
+    const skipped = await update({ session_id: s.id, goals: [] });
+    expect(skipped.json).toEqual({ goals: [], finished: false });
+    const logged = await db.query<{ metadata: Record<string, unknown> }>(
+      "select metadata from behavior_events where session_id = $1::uuid and event_type = 'goals_set'",
+      [s.id],
+    );
+    expect(logged[0].metadata.skipped).toBe(true);
+    expect((await update({ session_id: s.id, goals: ['get_rich'] })).status).toBe(400);
+    expect((await update({ session_id: s.id, goals: 'build_muscle' })).status).toBe(400);
+    expect((await update({ session_id: '00000000-0000-4000-8000-000000000000', goals: [] })).status).toBe(404);
   });
 
+  it("a person's second round carries their goals over, so they are asked once", async () => {
+    const first = await newSession();
+    await update({ session_id: first.id, goals: ['endurance', 'mobility'] });
+    const second = await call<SessionInfo>(sessions, { method: 'POST', body: { gym: 'new', after: first.id } });
+    expect(second.json.round).toBe(2);
+    expect(second.json.goals).toEqual(['endurance', 'mobility']);
+  });
+
+  it('Finish marks the session complete once, and leaves the goals alone', async () => {
+    const s = await newSession();
+    await update({ session_id: s.id, goals: ['get_stronger'] });
+    const done = await update({ session_id: s.id, finished: true });
+    expect(done.json).toEqual({ goals: ['get_stronger'], finished: true });
+    const at = async () =>
+      (await db.query<{ completed_at: string }>('select completed_at from sessions where id = $1::uuid', [s.id]))[0].completed_at;
+    const firstTime = await at();
+    expect(firstTime).not.toBeNull();
+    await update({ session_id: s.id, finished: true });
+    expect(String(await at())).toBe(String(firstTime));
+    const events = await db.query("select 1 from behavior_events where session_id = $1::uuid and event_type = 'session_finished'", [s.id]);
+    expect(events).toHaveLength(1);
+    expect((await update({ session_id: s.id, finished: false })).status).toBe(400);
+  });
+});
+
+describe('behavior log, results and CSV', () => {
   it('accepts client behavior events but not ones that assert server facts', async () => {
     const s = await newSession('novice');
     const ok = await call(events, {
@@ -1037,6 +1046,9 @@ describe('survey, behavior log, results and CSV', () => {
       'helped_marked',
       'thanks_note_sent',
       'breadcrumb_added',
+      'goals_set',
+      'session_finished',
+      'survey_started',
       'ghost_played',
       'follow_started',
       'hotspot_opened',
@@ -1052,7 +1064,7 @@ describe('survey, behavior log, results and CSV', () => {
     expect(stored[0].metadata).not.toHaveProperty('role');
   });
 
-  it('results view and CSV combine survey answers with logged behavior', async () => {
+  it('results view and CSV combine who the participant was with their logged behavior', async () => {
     const s = await newSession('expert');
     await call(events, {
       method: 'POST',
@@ -1085,30 +1097,19 @@ describe('survey, behavior log, results and CSV', () => {
       method: 'POST',
       body: { session_id: s.id, station: STATION.code, kind: 'audio', audio: { data: clip(WEBM), mime: 'audio/webm', seconds: 5 } },
     });
-    await call(survey, {
-      method: 'POST',
-      body: {
-        session_id: s.id,
-        final: true,
-        answers: [
-          { key: 'trust', answer: 5 },
-          { key: 'gym_experience', answer: 'experienced' },
-          { key: 'first_tab', answer: 'text' },
-          { key: 'faded_meaning', answer: 'old, "stale" advice, nobody uses it' },
-          { key: 'posted_why', answer: '=HYPERLINK("http://x")' },
-        ],
-      },
-    });
+    await call(sessions, { method: 'POST', body: { session_id: s.id, goals: ['build_muscle', 'learn_the_gym'] } });
+    await call(sessions, { method: 'POST', body: { session_id: s.id, finished: true } });
 
     const json = await call<ResultsResponse>(adminResults, { token });
     const mine = json.json.sessions.find((x) => x.id === s.id)!;
     expect(mine.group).toBe('expert');
     expect(mine).not.toHaveProperty('role');
     expect(mine.prototype_version).toBe('session_1');
-    expect(mine.answers.trust).toBe('5');
-    // What they did (opened Audio first) next to what they said (Text).
+    expect(mine.goals).toEqual(['build_muscle', 'learn_the_gym']);
+    expect(mine.guest_name).toBe(s.contributor.display_name);
+    expect(mine.completed_at).not.toBeNull();
+    expect(mine).not.toHaveProperty('answers');
     expect(mine.behavior.first_tab).toBe('audio');
-    expect(mine.answers.first_tab).toBe('text');
     expect(mine.behavior.tabs_opened).toEqual(['audio', 'text']);
     expect(mine.behavior.tab_view_ms).toEqual({ audio: 31000, text: 9400 });
     expect(mine.behavior.tips_viewed).toBe(2);
@@ -1151,15 +1152,16 @@ describe('survey, behavior log, results and CSV', () => {
         'tips_added',
         'added_kinds',
         'faded_breadcrumbs',
-        'gym_experience',
-        'first_tab',
-        'glasses_natural',
-        'trust',
-        'posted_why',
-        'audio_why_not',
+        'guest_name',
+        'goals',
+        'finished_at',
       ]),
     );
     for (const gone of [
+      'survey_completed_at',
+      'gym_experience',
+      'first_tab',
+      'trust',
       'role',
       'feedback_mode',
       'ghost_played',
@@ -1176,16 +1178,16 @@ describe('survey, behavior log, results and CSV', () => {
     expect(cell('audio_tab_seconds')).toBe('31');
     expect(cell('audio_plays')).toBe('2');
     expect(cell('audio_seconds_listened')).toBe('27');
-    expect(line).toContain('"old, ""stale"" advice, nobody uses it"');
-    expect(line).toContain(`"'=HYPERLINK(""http://x"")"`); // formula defused
+    expect(cell('guest_name')).toBe(s.contributor.display_name);
+    expect(cell('goals')).toBe('build_muscle; learn_the_gym');
+    // The answers export went with the questionnaire.
+    expect((await call(adminResults, { url: '/api/admin/results?format=csv&kind=responses', token })).status).toBe(400);
 
     const eventsCsv = await call(adminResults, { url: '/api/admin/results?format=csv&kind=events', token });
     expect(eventsCsv.text).toContain('vote_cast');
     expect(eventsCsv.text).toContain('thanks_note_sent');
     expect(eventsCsv.text).toContain('audio_stopped');
     expect(eventsCsv.text.split('\r\n')[0]).toContain('group');
-    const long = await call(adminResults, { url: '/api/admin/results?format=csv&kind=responses', token });
-    expect(long.text).toContain('faded_meaning');
   });
 
   it('a session started while an admin override was active is flagged in the results', async () => {

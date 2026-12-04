@@ -65,8 +65,7 @@ export function useIsPortrait(): boolean {
  * Size the app to the part of the screen that is actually visible.
  *
  * On iPhones the on-screen keyboard covers the page instead of resizing it,
- * which would hide a text box at the bottom of the screen (the tip field, the
- * survey). Tracking the visual viewport keeps the whole layout above the
+ * which would hide a text box at the bottom of the screen (the tip field). Tracking the visual viewport keeps the whole layout above the
  * keyboard.
  */
 export function trackVisibleHeight(): void {

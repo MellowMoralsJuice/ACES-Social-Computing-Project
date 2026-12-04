@@ -26,7 +26,6 @@ export const CLIENT_EVENT_TYPES = [
   'orientation_changed',
   'camera_ready',
   'camera_denied',
-  'survey_started',
   'baseline_viewed',
 ] as const;
 
@@ -36,7 +35,8 @@ export const SERVER_EVENT_TYPES = [
   'helped_marked',
   'thanks_note_sent',
   'breadcrumb_added',
-  'survey_submitted',
+  'goals_set',
+  'session_finished',
 ] as const;
 
 export type ClientEventType = (typeof CLIENT_EVENT_TYPES)[number];

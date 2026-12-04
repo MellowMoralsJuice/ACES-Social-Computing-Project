@@ -2,6 +2,7 @@
  * Shared queries and row mappers used by several routes.
  */
 import { z } from 'zod';
+import { cleanGoals, type GoalKey } from '../../shared/goals.js';
 import { rankScore, virtualNowMs, type DecayClock } from '../../shared/decay.js';
 import type { Breadcrumb, BreadcrumbKind, Contributor, PinState, SessionInfo, Settings, VoteValue } from '../../shared/types.js';
 import type { Db, Row } from './db.js';
@@ -23,8 +24,6 @@ export async function getSettings(db: Db): Promise<Settings> {
     decay_multiplier: Number(r.decay_multiplier),
     auto_skip_enabled: Boolean(r.auto_skip_enabled),
     session_epoch: Number(r.session_epoch),
-    survey_nonce: Number(r.survey_nonce),
-    survey_session_id: (r.survey_session_id as string | null) ?? null,
     prototype_version: r.prototype_version as Settings['prototype_version'],
     content_rev: Number(r.content_rev),
   };
@@ -49,6 +48,7 @@ export interface SessionRow {
   gym: SessionInfo['gym'];
   round: SessionInfo['round'];
   participant_id: string;
+  goals: GoalKey[];
   created_at: string;
   clock_skip_seconds: number;
 }
@@ -67,6 +67,7 @@ export async function requireSession(db: Db, sessionId: unknown): Promise<Sessio
     gym: r.gym as SessionInfo['gym'],
     round: Number(r.round) === 2 ? 2 : 1,
     participant_id: String(r.participant_id),
+    goals: cleanGoals(r.goals),
     created_at: iso(r.created_at),
     clock_skip_seconds: Number(r.clock_skip_seconds),
   };

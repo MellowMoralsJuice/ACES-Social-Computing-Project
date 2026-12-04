@@ -1,8 +1,10 @@
 /**
- * Participant app: welcome -> (camera permission) -> the glasses view -> survey -> thank you.
+ * Participant app: welcome -> (camera permission) -> goals -> the glasses view -> thank you.
  *
  * Everything a participant sees sits inside the glasses (see Glasses.tsx): the
- * welcome, the main view, adding a breadcrumb, the survey and the thank-you.
+ * welcome, the goals onboarding, the main view, adding a breadcrumb and the thank-you.
+ * There is no questionnaire in the app: the team runs its own form afterwards, and the
+ * thank-you screen shows the participant's made-up name so the two can be matched.
  * Turned sideways the phone looks like a pair of smart glasses; upright it is a
  * plain full-screen camera with the same controls.
  *
@@ -20,43 +22,42 @@
  *   /?gym=a     /?gym=b     one gym by itself (a = established, b = new), for rehearsing
  *
  * The two-round study: the station exists in two versions ("gyms") that differ only in
- * what the tips say. An order link runs welcome -> gym 1 -> survey -> a short handover
- * screen -> gym 2 -> a shorter survey -> thank you. Each round is its own session on the
- * server; the second carries the first one's participant id so the two can be paired.
+ * what the tips say. An order link runs welcome -> goals -> gym 1 -> a short handover
+ * screen -> gym 2 -> thank you. Each round is its own session on the server; the second
+ * carries the first one's participant id and goals, so the two can be paired and the
+ * goals are asked once.
  * Nothing on screen says which gym is which.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SurveyFacts } from '../shared/survey';
+import type { GoalKey } from '../shared/goals';
 import { GYM_LETTERS, NEW_GYM_STATION, STATIONS } from '../shared/seed';
 import type { Gym, SessionInfo } from '../shared/types';
 import { Baseline } from './components/Baseline';
 import { Camera, type CameraStatus } from './components/Camera';
 import { Glasses } from './components/Glasses';
 import { IconArrow } from './components/Icons';
-import { Scene, type SurveyFact } from './components/Scene';
-import { Survey } from './components/Survey';
+import { Onboarding } from './components/Onboarding';
+import { Scene } from './components/Scene';
 import { ApiFailure, api } from './lib/api';
 import { useIsPortrait, useWakeLock } from './lib/device';
 import { buzz } from './lib/feedback';
-import { KEYS, loadJson, removeKey, saveJson, surveyKey } from './lib/storage';
+import { KEYS, loadJson, removeKey, saveJson } from './lib/storage';
 import { flush, setTrackerSession, track } from './lib/tracker';
 import { useGym } from './lib/useGym';
 
-/** 'between' is the handover screen after the first gym's survey in a two-round link. */
-type Stage = 'welcome' | 'scene' | 'survey' | 'between' | 'thanks';
+/** 'goals' is the onboarding question; 'between' is the handover screen after the first gym in a two-round link. */
+type Stage = 'welcome' | 'goals' | 'scene' | 'between' | 'thanks';
 
 /** A saved session is resumed after a refresh only if it started within this window. */
 const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
 /** The power-on animation after "Put on the glasses". */
 const BOOT_MS = 1100;
-const NO_FACTS: SurveyFacts = { posted: false, playedAudio: false };
 
 interface SavedSession {
   session: SessionInfo;
   stage: Stage;
   epoch: number | null;
   camera: boolean;
-  facts: SurveyFacts;
   /** 'ab' or 'ba' when the session was started from a two-round link. */
   order?: string | null;
 }
@@ -101,14 +102,12 @@ export function App() {
       params.plan[(stored.session.round ?? 1) - 1] !== stored.session.gym;
     if (mismatch || !(age >= 0 && age < RESUME_WINDOW_MS)) {
       removeKey(KEYS.session);
-      removeKey(surveyKey(stored.session.id));
       return null;
     }
     return stored;
   }, [params]);
   const [session, setSession] = useState<SessionInfo | null>(saved?.session ?? null);
   const [stage, setStage] = useState<Stage>(saved?.session ? saved.stage : 'welcome');
-  const [facts, setFacts] = useState<SurveyFacts>(saved?.facts ?? NO_FACTS);
   const [busy, setBusy] = useState(false);
   const [booting, setBooting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +121,6 @@ export function App() {
   const currentGym: Gym = stage === 'between' ? (params.plan[1] ?? params.plan[0]) : (session?.gym ?? params.plan[0]);
   const gym = useGym(session, STATIONS[currentGym].code);
   const epochAtStart = useRef<number | null>(saved?.epoch ?? null);
-  const surveyNonceAtStart = useRef<number | null>(null);
 
   useEffect(() => {
     setTrackerSession(session?.id ?? null);
@@ -136,25 +134,21 @@ export function App() {
         stage,
         epoch: epochAtStart.current,
         camera: cameraOn,
-        facts,
         order: params.order,
       } satisfies SavedSession);
     }
-  }, [session, stage, cameraOn, facts, params.order]);
+  }, [session, stage, cameraOn, params.order]);
 
   const reset = useCallback(() => {
     void flush();
     removeKey(KEYS.session);
-    if (session) removeKey(surveyKey(session.id));
     setSession(null);
     setStage('welcome');
-    setFacts(NO_FACTS);
     setCameraOn(false);
     setBooting(false);
     setError(null);
     epochAtStart.current = null;
-    surveyNonceAtStart.current = null;
-  }, [session]);
+  }, []);
 
   // Admin "New participant" (session epoch bump), or a session the server no longer knows: start over.
   useEffect(() => {
@@ -162,21 +156,6 @@ export function App() {
     if (epochAtStart.current === null) epochAtStart.current = gym.settings.session_epoch;
     if (gym.sessionLost || gym.settings.session_epoch !== epochAtStart.current) reset();
   }, [gym.synced, gym.sessionLost, gym.settings.session_epoch, session, reset]);
-
-  // Admin "Start survey" (for everyone, or for this phone only).
-  useEffect(() => {
-    if (!gym.synced || !session) return;
-    const nonce = gym.settings.survey_nonce;
-    if (surveyNonceAtStart.current === null) {
-      surveyNonceAtStart.current = nonce;
-      return;
-    }
-    if (nonce !== surveyNonceAtStart.current) {
-      surveyNonceAtStart.current = nonce;
-      const target = gym.settings.survey_session_id;
-      if ((!target || target === session.id) && stage === 'scene') setStage('survey');
-    }
-  }, [gym.synced, gym.settings.survey_nonce, gym.settings.survey_session_id, session, stage]);
 
   /** "Put on the glasses": start the session, ask for the camera, play the power-on. */
   const start = async () => {
@@ -187,11 +166,9 @@ export function App() {
     try {
       const created = await api.post<SessionInfo>('/api/sessions', { group: params.group, baseline: params.baseline, gym: params.plan[0] });
       epochAtStart.current = gym.synced ? gym.settings.session_epoch : null;
-      surveyNonceAtStart.current = gym.synced ? gym.settings.survey_nonce : null;
       setTrackerSession(created.id);
       setSession(created);
-      setFacts(NO_FACTS);
-      setStage('scene');
+      setStage('goals');
       // The baseline is a plain card: it never asks for the camera and has no glasses to put on.
       if (!created.baseline_mode) {
         setCameraOn(true); // this is what makes the phone ask for permission
@@ -222,15 +199,29 @@ export function App() {
     if (session) track('orientation_changed', { orientation: portrait ? 'portrait' : 'landscape' });
   }, [portrait, session]);
 
-  const goSurvey = useCallback(() => {
-    track('survey_started', {});
-    void flush();
-    setStage('survey');
-  }, []);
+  /** The onboarding answer (none = skipped). It is saved on the session before the station opens. */
+  const saveGoals = async (goals: GoalKey[]) => {
+    if (busy || !session) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await api.post<{ goals: GoalKey[] }>('/api/sessions', { session_id: session.id, goals });
+      setSession({ ...session, goals: saved.goals });
+      setStage('scene');
+    } catch (failure) {
+      setError(failure instanceof ApiFailure ? failure.message : 'Could not save that. Check the wifi, then try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  /** The survey is in. In a two-round link the first survey leads to the second gym, not to the thank-you. */
-  const afterSurvey = useCallback(() => {
-    setStage(session && session.round === 1 && params.plan.length === 2 ? 'between' : 'thanks');
+  /** Finish: mark the session complete. In a two-round link the first gym leads to the second, not to the thank-you. */
+  const finish = useCallback(() => {
+    if (!session) return;
+    void flush();
+    // Best effort: the participant moves on even if this one request is lost.
+    void api.post('/api/sessions', { session_id: session.id, finished: true }).catch(() => undefined);
+    setStage(session.round === 1 && params.plan.length === 2 ? 'between' : 'thanks');
   }, [session, params.plan]);
 
   /** "Go to the second gym": a new session for the same person, at the other gym. */
@@ -249,7 +240,6 @@ export function App() {
       });
       setTrackerSession(created.id);
       setSession(created);
-      setFacts(NO_FACTS);
       setStage('scene');
       track('glasses_on', { orientation: window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape', round: 2 });
     } catch (failure) {
@@ -259,10 +249,9 @@ export function App() {
     }
   };
 
-  const onFact = useCallback((fact: SurveyFact) => setFacts((current) => (current[fact] ? current : { ...current, [fact]: true })), []);
-
   const baseline = session ? session.baseline_mode : params.baseline;
-  // The camera stays on behind the survey and the thank-you (dimmed), so the glasses never "come off".
+  // The camera stays on behind the goals and the thank-you (dimmed), so the glasses never "come off".
+  const guestName = session?.contributor.display_name ?? null;
   const showCamera = cameraOn && !baseline && stage !== 'welcome';
   const cameraLive = showCamera && cameraStatus === 'live';
   // Nobody touches the phone while reading or listening to a tip, so keep the screen from dimming or locking.
@@ -277,7 +266,7 @@ export function App() {
             <section className="panel plain-card">
               <p className="eyebrow">Gym tips</p>
               <h1>A few tips for one gym station.</h1>
-              <p className="fine">Read them, try the movement, then answer a few questions.</p>
+              <p className="fine">One quick question first, then read them and try the movement.</p>
               {error && (
                 <p className="error" role="alert">
                   {error}
@@ -290,13 +279,18 @@ export function App() {
             </section>
           </main>
         )}
-        {stage === 'scene' && session && <Baseline station={gym.station} breadcrumbs={gym.breadcrumbs} onFinish={goSurvey} />}
-        {stage === 'survey' && session && <Survey key={session.id} session={session} facts={facts} onDone={() => setStage('thanks')} />}
+        {stage === 'goals' && session && <Onboarding plain busy={busy} error={error} onDone={(goals) => void saveGoals(goals)} />}
+        {stage === 'scene' && session && <Baseline station={gym.station} breadcrumbs={gym.breadcrumbs} onFinish={finish} />}
         {stage === 'thanks' && (
           <main className="screen">
             <section className="panel plain-card">
               <p className="eyebrow">All done</p>
               <h1>Thank you. That helps a lot.</h1>
+              {guestName && (
+                <p className="guest-code">
+                  You were <strong>{guestName}</strong> today.
+                </p>
+              )}
               <p className="fine">Please hand the phone back to the team.</p>
               <button type="button" className="btn btn-primary btn-xl btn-wide" onClick={() => (buzz(), reset())}>
                 <span>Start over for the next person</span>
@@ -317,7 +311,7 @@ export function App() {
       <Glasses
         off={stage === 'welcome'}
         booting={booting}
-        dim={stage === 'survey' || stage === 'between' || stage === 'thanks'}
+        dim={stage === 'goals' || stage === 'between' || stage === 'thanks'}
         cameraLive={cameraLive}
       >
         {stage === 'welcome' && (
@@ -342,6 +336,9 @@ export function App() {
           </main>
         )}
 
+        {/* Shown once the power-on has played, so the question arrives in a lit lens. */}
+        {stage === 'goals' && session && !booting && <Onboarding busy={busy} error={error} onDone={(goals) => void saveGoals(goals)} />}
+
         {stage === 'scene' && session && (
           <Scene
             key={session.id}
@@ -350,12 +347,9 @@ export function App() {
             portrait={portrait}
             camera={{ on: cameraOn, status: cameraStatus }}
             onCameraRetry={retryCamera}
-            onFinish={goSurvey}
-            onFact={onFact}
+            onFinish={finish}
           />
         )}
-
-        {stage === 'survey' && session && <Survey key={session.id} session={session} facts={facts} onDone={afterSurvey} />}
 
         {/* Between the two gyms. It says a different gym and nothing about how the two differ. */}
         {stage === 'between' && (
@@ -363,7 +357,7 @@ export function App() {
             <section className="hud-panel thanks">
               <p className="eyebrow">Part 1 of 2 done</p>
               <h1>Next: the same station at a different gym.</h1>
-              <p className="fine">Other people left the tips there. Look around as you did before, then answer a few last questions.</p>
+              <p className="fine">Other people left the tips there. Look around as you did before.</p>
               {error && (
                 <p className="error" role="alert">
                   {error}
@@ -382,6 +376,11 @@ export function App() {
             <section className="hud-panel thanks">
               <p className="eyebrow">All done</p>
               <h1>Thank you. That helps a lot.</h1>
+              {guestName && (
+                <p className="guest-code">
+                  You were <strong>{guestName}</strong> today.
+                </p>
+              )}
               {/* The debrief, in plain words: what was real and what was not. */}
               <p className="fine">
                 Good to know: the starting tips and their counts were written for this study, the glasses were a picture on your phone, and

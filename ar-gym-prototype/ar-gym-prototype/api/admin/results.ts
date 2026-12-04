@@ -1,12 +1,11 @@
 /**
  * GET /api/admin/results               -> JSON for the team results view
- * GET /api/admin/results?format=csv    -> one row per participant: survey answers + logged behavior
+ * GET /api/admin/results?format=csv    -> one row per session: who they were, their goals + logged behavior
  * GET /api/admin/results?format=csv&kind=events     -> the raw behavior log
- * GET /api/admin/results?format=csv&kind=responses  -> one row per answer (long format)
  */
 import { z } from 'zod';
 import { summarizeBehavior, type RawEvent } from '../../shared/behavior.js';
-import { SURVEY_KEYS } from '../../shared/survey.js';
+import { cleanGoals } from '../../shared/goals.js';
 import type { ResultsResponse, ResultsSession } from '../../shared/types.js';
 import { requireAdmin } from '../_lib/auth.js';
 import { getDb, type Db } from '../_lib/db.js';
@@ -31,11 +30,12 @@ function toCsv(header: string[], rows: unknown[][]): string {
 
 async function loadResults(db: Db): Promise<ResultsResponse> {
   const sessionRows = await db.query(
-    `select id, group_tag, prototype_version, baseline_mode, gym, round, participant_id, created_at, completed_at, override_active
-       from sessions order by created_at desc limit $1`,
+    `select s.id, s.group_tag, s.prototype_version, s.baseline_mode, s.gym, s.round, s.participant_id, s.goals, s.created_at,
+            s.completed_at, s.override_active,
+            (select c.display_name from contributors c where c.session_id = s.id) as guest_name
+       from sessions s order by s.created_at desc limit $1`,
     [MAX_SESSIONS],
   );
-  const answerRows = await db.query('select session_id, question_key, answer from survey_responses');
   // Ordered by the (session_id, created_at) index, so each session's events arrive together and in order.
   const eventRows = await db.query(
     `select session_id, event_type, breadcrumb_id, metadata from behavior_events
@@ -43,12 +43,6 @@ async function loadResults(db: Db): Promise<ResultsResponse> {
     [MAX_EVENTS],
   );
 
-  const answers = new Map<string, Record<string, string>>();
-  for (const r of answerRows) {
-    const id = String(r.session_id);
-    if (!answers.has(id)) answers.set(id, {});
-    answers.get(id)![String(r.question_key)] = String(r.answer);
-  }
   const events = new Map<string, RawEvent[]>();
   for (const r of eventRows) {
     const id = String(r.session_id);
@@ -70,10 +64,11 @@ async function loadResults(db: Db): Promise<ResultsResponse> {
       gym: r.gym as ResultsSession['gym'],
       round: Number(r.round) === 2 ? 2 : 1,
       participant_id: String(r.participant_id),
+      guest_name: (r.guest_name as string | null) ?? null,
+      goals: cleanGoals(r.goals),
       created_at: new Date(r.created_at as string).toISOString(),
       completed_at: r.completed_at ? new Date(r.completed_at as string).toISOString() : null,
       override_active: Boolean(r.override_active),
-      answers: answers.get(id) ?? {},
       behavior: summarizeBehavior(events.get(id) ?? []),
     };
   });
@@ -84,13 +79,15 @@ function sessionsCsv(results: ResultsResponse): string {
   const header = [
     'session_id',
     'created_at',
-    'survey_completed_at',
+    'finished_at',
+    'guest_name',
     'group',
     'prototype_version',
     'baseline_mode',
     'gym',
     'round',
     'participant_id',
+    'goals',
     'admin_override_active',
     'first_tab_opened',
     'tabs_opened',
@@ -112,7 +109,6 @@ function sessionsCsv(results: ResultsResponse): string {
     'reacted_to_flagged_tip',
     'time_skip_seen',
     'faded_breadcrumbs',
-    ...SURVEY_KEYS,
   ];
   const rows = results.sessions.map((s) => {
     const b = s.behavior;
@@ -120,12 +116,14 @@ function sessionsCsv(results: ResultsResponse): string {
       s.id,
       s.created_at,
       s.completed_at,
+      s.guest_name ?? '',
       s.group ?? '',
       s.prototype_version,
       s.baseline_mode,
       s.gym,
       s.round,
       s.participant_id,
+      s.goals,
       s.override_active,
       b.first_tab,
       b.tabs_opened,
@@ -147,7 +145,6 @@ function sessionsCsv(results: ResultsResponse): string {
       b.reacted_to_flagged,
       b.time_skip_seen,
       b.faded_breadcrumbs,
-      ...SURVEY_KEYS.map((key) => s.answers[key] ?? ''),
     ];
   });
   return toCsv(header, rows);
@@ -191,44 +188,6 @@ async function eventsCsv(db: Db): Promise<string> {
   );
 }
 
-async function responsesCsv(db: Db): Promise<string> {
-  const rows = await db.query(
-    `select r.created_at, r.session_id, s.group_tag, s.prototype_version, s.baseline_mode, s.gym, s.round, s.participant_id, s.override_active,
-            r.question_key, r.answer
-       from survey_responses r join sessions s on s.id = r.session_id
-      order by r.session_id, r.created_at limit $1`,
-    [MAX_EVENTS],
-  );
-  return toCsv(
-    [
-      'created_at',
-      'session_id',
-      'group',
-      'prototype_version',
-      'baseline_mode',
-      'gym',
-      'round',
-      'participant_id',
-      'admin_override_active',
-      'question_key',
-      'answer',
-    ],
-    rows.map((r) => [
-      new Date(r.created_at as string).toISOString(),
-      r.session_id,
-      r.group_tag ?? '',
-      r.prototype_version,
-      r.baseline_mode,
-      r.gym,
-      r.round,
-      r.participant_id,
-      r.override_active,
-      r.question_key,
-      r.answer,
-    ]),
-  );
-}
-
 export default route('admin-results', {
   GET: async (ctx) => {
     requireAdmin(ctx);
@@ -236,9 +195,8 @@ export default route('admin-results', {
     const format = z.enum(['json', 'csv']).parse(ctx.query.get('format') ?? 'json');
     if (format === 'json') return loadResults(db);
 
-    const kind = z.enum(['sessions', 'events', 'responses']).parse(ctx.query.get('kind') ?? 'sessions');
-    const body =
-      kind === 'events' ? await eventsCsv(db) : kind === 'responses' ? await responsesCsv(db) : sessionsCsv(await loadResults(db));
+    const kind = z.enum(['sessions', 'events']).parse(ctx.query.get('kind') ?? 'sessions');
+    const body = kind === 'events' ? await eventsCsv(db) : sessionsCsv(await loadResults(db));
     const stamp = new Date().toISOString().slice(0, 10);
     return new RawResponse('text/csv; charset=utf-8', `${BOM}${body}`, {
       'Content-Disposition': `attachment; filename="ar-gym-${kind}-${stamp}.csv"`,

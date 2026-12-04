@@ -3,6 +3,8 @@
  * Both sides import from here so the API contract cannot drift.
  */
 
+import type { GoalKey } from './goals.js';
+
 export type PrototypeVersion = 'session_1' | 'session_2';
 /**
  * The two versions of the station a participant can be shown. Same station, same layout, same
@@ -86,9 +88,6 @@ export interface Settings {
   auto_skip_enabled: boolean;
   /** Bumped by "New participant": every phone returns to the welcome screen. */
   session_epoch: number;
-  survey_nonce: number;
-  /** null = start the survey on every phone. */
-  survey_session_id: string | null;
   prototype_version: PrototypeVersion;
   /** Bumped on every breadcrumb change so clients know when to refetch. */
   content_rev: number;
@@ -106,6 +105,8 @@ export interface SessionInfo {
   round: 1 | 2;
   /** Shared by both rounds of one person, so their two sessions can be paired. */
   participant_id: string;
+  /** What they said they are working toward in the onboarding. Empty until they answer, or if they skipped. */
+  goals: GoalKey[];
   created_at: string;
   /** Seconds of scripted (per-phone) time-skip this participant has seen. */
   clock_skip_seconds: number;
@@ -155,10 +156,11 @@ export interface AdminSessionRow {
   baseline_mode: boolean;
   gym: Gym;
   round: 1 | 2;
+  goals: GoalKey[];
   created_at: string;
+  /** When they tapped Finish; null while the session is still running (or was abandoned). */
   completed_at: string | null;
   override_active: boolean;
-  answers: number;
 }
 
 export interface AdminOverview {
@@ -206,10 +208,12 @@ export interface ResultsSession {
   gym: Gym;
   round: 1 | 2;
   participant_id: string;
+  /** The made-up name they posted under ("Guest 4"), to match a session to the team's own form. */
+  guest_name: string | null;
+  goals: GoalKey[];
   created_at: string;
   completed_at: string | null;
   override_active: boolean;
-  answers: Record<string, string>;
   behavior: BehaviorSummary;
 }
 

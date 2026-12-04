@@ -8,15 +8,25 @@
 import qrcode from 'qrcode-generator';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TIME_SKIPS, virtualNowMs, type DecayClock } from '../../shared/decay';
+import { GOAL_LABELS } from '../../shared/goals';
 import { GYMS, GYM_LABELS, gymOfStation } from '../../shared/seed';
 import type { AdminOverview, Breadcrumb } from '../../shared/types';
 import { api } from '../lib/api';
 import { STATE_LABEL, offsetLabel, viewOf } from '../lib/crumbs';
 import { startRealtime } from '../lib/realtime';
+import { KEYS, loadJson, saveJson } from '../lib/storage';
 import { isUnauthorized, logout } from './adminApi';
 import { PinGate } from './PinGate';
 
 const REFRESH_MS = 3000;
+
+/**
+ * The address the QR codes point to. A code is only as stable as the address inside it, so the
+ * build works out one fixed address (see vite.config.ts: VITE_PUBLIC_URL, else the Vercel
+ * production domain, else this computer's .local name in `npm run dev:https`). Empty when none
+ * is known; the codes then use whatever address this page was opened at.
+ */
+const FIXED_BASE = __PUBLIC_URL__.replace(/\/+$/, '');
 
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
@@ -60,6 +70,7 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
   const [busy, setBusy] = useState(false);
   const [realtime, setRealtime] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [usePageAddress, setUsePageAddress] = useState(() => loadJson<boolean>(KEYS.qrPageAddress) === true);
   const skew = useRef(0);
 
   const receive = useCallback((overview: AdminOverview) => {
@@ -121,7 +132,9 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
     multiplier: s.decay_multiplier,
     skipActive: s.virtual_clock_offset_seconds > 0,
   };
-  const origin = window.location.origin;
+  const pageAddress = window.location.origin;
+  const hasFixed = FIXED_BASE !== '' && FIXED_BASE !== pageAddress;
+  const origin = hasFixed && !usePageAddress ? FIXED_BASE : pageAddress;
   const pinned = data.breadcrumbs.filter((b) => b.pin_state !== 'none').length;
 
   return (
@@ -249,13 +262,6 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
           <div className="abtn-row">
             <button
               type="button"
-              className="abtn abtn-strong"
-              onClick={() => void act({ type: 'start_survey', session_id: null }, 'Start the survey on every phone now?')}
-            >
-              Start survey on all phones
-            </button>
-            <button
-              type="button"
               className="abtn abtn-warn"
               onClick={() => void act({ type: 'new_participant' }, 'Send every phone back to the welcome screen for a new participant?')}
             >
@@ -273,15 +279,9 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
                   {p.round === 2 ? ' · round 2' : ''} ·{' '}
                   {new Date(p.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   {p.override_active && <em className="flag"> · flagged</em>}
+                  {p.goals.length > 0 && <small className="session-goals">Goals: {p.goals.map((g) => GOAL_LABELS[g]).join(', ')}</small>}
                 </span>
-                <span className={p.completed_at ? 'ok' : ''}>
-                  {p.completed_at ? 'Survey submitted' : p.answers > 0 ? `In survey (${p.answers})` : 'In session'}
-                </span>
-                {!p.completed_at && (
-                  <button type="button" className="abtn" onClick={() => void act({ type: 'start_survey', session_id: p.id })}>
-                    Start survey
-                  </button>
-                )}
+                <span className={p.completed_at ? 'ok' : ''}>{p.completed_at ? 'Finished' : 'In session'}</span>
               </li>
             ))}
           </ul>
@@ -291,6 +291,26 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
           title="Links and QR codes"
           note="For the two-round study, give half your participants each order link: one link runs both gyms back to back. Gym A is the established gym (trainers and experienced members), gym B is the new gym (mostly novices); the participant is never told which is which. A group link only tags the session for analysis."
         >
+          <p className="admin-note">
+            These codes point to <strong>{origin.replace(/^https?:\/\//, '')}</strong>.{' '}
+            {origin === FIXED_BASE
+              ? 'That address is fixed, so codes you print or screenshot keep working.'
+              : 'That is the address this page was opened at, so the codes change whenever it does.'}
+          </p>
+          {hasFixed && (
+            <div className="abtn-row">
+              <Toggle
+                label={`Fixed address (${FIXED_BASE.replace(/^https?:\/\//, '')})`}
+                on={!usePageAddress}
+                onClick={() => (saveJson(KEYS.qrPageAddress, false), setUsePageAddress(false))}
+              />
+              <Toggle
+                label={`This page's address (${pageAddress.replace(/^https?:\/\//, '')})`}
+                on={usePageAddress}
+                onClick={() => (saveJson(KEYS.qrPageAddress, true), setUsePageAddress(true))}
+              />
+            </div>
+          )}
           <div className="qr-grid">
             <Qr url={`${origin}/?order=ab`} label="Study: gym A, then gym B" />
             <Qr url={`${origin}/?order=ba`} label="Study: gym B, then gym A" />

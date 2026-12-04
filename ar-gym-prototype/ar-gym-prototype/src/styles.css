@@ -261,7 +261,7 @@ input {
     inset 0 0 22px rgba(0, 0, 0, 0.45);
 }
 
-/* Behind the survey and the thank-you the camera is dimmed so the questions are easy to read. */
+/* Behind the goals question and the thank-you the camera is dimmed so the words are easy to read. */
 .lens-dim {
   position: absolute;
   inset: 0;
@@ -540,8 +540,7 @@ input {
 .btn:active:not(:disabled),
 .chip:active,
 .tab:active,
-.choice:active,
-.rating-button:active,
+.goal:active,
 .kind-option:active,
 .crumbs-button:active,
 .play:active,
@@ -557,8 +556,7 @@ input {
 .btn:focus-visible,
 .chip:focus-visible,
 .tab:focus-visible,
-.choice:focus-visible,
-.rating-button:focus-visible,
+.goal:focus-visible,
 .kind-option:focus-visible,
 .crumbs-button:focus-visible,
 .play:focus-visible,
@@ -1782,132 +1780,74 @@ input:focus {
   font-weight: 700;
 }
 
-/* ---------- Survey: HUD panels over the dimmed camera, one question per screen ---------- */
+/* ---------- Onboarding: "What are you working toward?" (one HUD panel, before the station) ---------- */
 
-.survey {
-  position: absolute;
-  inset: 0;
+.goals {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 12px 22px 14px;
-}
-
-.survey-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  /* leave the top corner to the status strip */
-  padding-right: 110px;
-}
-
-.progress {
-  flex: 1;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-
-.progress > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width 0.35s ease;
-}
-
-.survey-count {
-  flex: none;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.survey-card {
-  display: grid;
-  /* the panel hugs its question instead of filling the lens */
-  align-self: start;
-  max-height: 100%;
-  align-content: start;
-  gap: 10px;
-  padding: 14px 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  justify-items: center;
+  gap: 9px;
+  width: min(560px, 100%);
+  padding: 16px 20px;
+  text-align: center;
   animation: fade-up 0.3s ease both;
 }
 
-.survey-prompt {
-  font-size: 17px;
-  line-height: 1.25;
+.goals h1 {
+  font-size: clamp(19px, 3.2vw, 24px);
+  line-height: 1.15;
   letter-spacing: -0.01em;
 }
 
-.rating-row {
+.goal-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  width: 100%;
 }
 
-.rating-button,
-.choice {
+.goal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 46px;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   font-size: 14px;
   font-weight: 650;
+  line-height: 1.2;
   transition:
     transform 0.12s ease,
     background 0.18s ease;
 }
 
-.rating-button {
-  font-size: 18px;
-}
-
-.rating-button.is-on,
-.choice.is-on {
+.goal.is-on {
   border-color: transparent;
   background: var(--accent);
   color: var(--accent-ink);
 }
 
-.rating-scale {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 5px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 8px;
-}
-
-.choice {
-  text-align: left;
-  line-height: 1.2;
-}
-
-.survey-text {
-  min-height: 60px;
-}
-
-.survey-actions {
+.goal-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  /* keep clear of the round bottom corners and the nose bridge */
-  padding: 0 10px;
+  width: 100%;
+  margin-top: 2px;
 }
 
-.survey-actions .btn-xl {
+.goal-actions .btn-xl {
   min-height: 46px;
+}
+
+/* The made-up name on the thank-you screen, so a session can be matched to the team's own form. */
+.guest-code {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 15px;
 }
 
 /* ---------- Plain screens: the text-only baseline (no glasses, no camera) ---------- */
@@ -1950,23 +1890,13 @@ input:focus {
   line-height: 1.35;
 }
 
-.app-plain .survey {
-  position: relative;
-  min-height: 100%;
-  max-width: 620px;
-  margin: 0 auto;
-  padding: calc(16px + var(--safe-top)) 18px calc(16px + var(--safe-bottom));
+.plain-card.goals {
+  justify-items: stretch;
+  text-align: left;
 }
 
-.app-plain .survey-top {
-  padding-right: 0;
-}
-
-.app-plain .survey-card {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: none;
+.plain-card .goal-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* ---------- Upright phone: no glasses frame. Full-screen camera, the same controls, a bottom sheet. ---------- */
@@ -2053,20 +1983,8 @@ input:focus {
     padding-bottom: calc(70px + var(--safe-bottom));
   }
 
-  .survey {
-    padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
-  }
-
-  .survey-top {
-    padding-right: 0;
-  }
-
-  .survey-actions {
-    padding: 0;
-  }
-
-  .choices {
-    grid-template-columns: 1fr;
+  .goal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2093,22 +2011,20 @@ input:focus {
     min-height: 46px;
   }
 
-  .survey {
+  .goals {
     gap: 6px;
-    padding-top: 10px;
+    padding: 10px 16px;
   }
 
-  .survey-card {
-    padding: 10px 14px;
-    gap: 8px;
+  .goals h1 {
+    font-size: 18px;
   }
 
-  .survey-prompt {
-    font-size: 15.5px;
+  .goal {
+    min-height: 40px;
   }
 
-  .rating-button,
-  .choice {
+  .goal-actions .btn-xl {
     min-height: 42px;
   }
 }
@@ -2374,13 +2290,19 @@ html.is-admin body {
 
 .session-list li {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
   font-size: 15px;
+}
+
+.session-goals {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .log li {

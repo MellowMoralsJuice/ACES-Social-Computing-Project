@@ -7,8 +7,6 @@ export const DEFAULT_SETTINGS: Settings = {
   decay_multiplier: 1,
   auto_skip_enabled: true,
   session_epoch: 0,
-  survey_nonce: 0,
-  survey_session_id: null,
   prototype_version: 'session_1',
   content_rev: 0,
 };

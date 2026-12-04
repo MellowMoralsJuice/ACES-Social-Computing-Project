@@ -22,7 +22,7 @@ interface Props {
   off?: boolean;
   /** Plays the one-second power-on: the frame fades in and the HUD boots. */
   booting?: boolean;
-  /** Dims the camera behind the HUD (the survey and the thank-you). */
+  /** Dims the camera behind the HUD (the goals question and the thank-you). */
   dim?: boolean;
   cameraLive: boolean;
   children: ReactNode;

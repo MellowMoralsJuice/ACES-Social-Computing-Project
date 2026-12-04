@@ -14,6 +14,7 @@
  * so a phone on the same wifi can use its camera.
  */
 import { existsSync } from 'node:fs';
+import { hostname } from 'node:os';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import basicSsl from '@vitejs/plugin-basic-ssl';
@@ -65,10 +66,37 @@ function localApi(): Plugin {
   };
 }
 
+const PORT = 5173;
+
+/**
+ * The fixed address the admin panel's QR codes point to, so a printed code keeps working.
+ * A QR code is just the link drawn as a picture: it only changes when the address does.
+ *
+ *   1. VITE_PUBLIC_URL, when set (.env.local, or Vercel's environment variables).
+ *   2. On a Vercel production deploy: the project's production domain, not the
+ *      per-deployment address that changes on every push.
+ *   3. `npm run dev:https` on a Mac: this computer's Bonjour name (https://<name>.local:5173),
+ *      which stays the same on every wifi network, unlike the 192.168.x.x address.
+ *
+ * Otherwise empty, and the codes use whatever address the admin panel was opened at.
+ */
+function publicUrl(mode: string, env: Record<string, string>): string {
+  const explicit = (env.VITE_PUBLIC_URL ?? '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
+  if (env.VERCEL_ENV === 'production' && env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  const name = hostname().toLowerCase();
+  if (mode === 'https' && name.endsWith('.local')) return `https://${name}:${PORT}`;
+  return '';
+}
+
 export default defineConfig(({ mode }) => ({
+  define: {
+    __PUBLIC_URL__: JSON.stringify(publicUrl(mode, { ...loadEnv(mode, process.cwd(), ''), ...(process.env as Record<string, string>) })),
+  },
   // The local API (and its database) must not start when Vitest loads this config.
   plugins: [react(), ...(process.env.VITEST ? [] : [localApi()]), ...(mode === 'https' ? [basicSsl()] : [])],
-  server: { port: 5173 },
+  // A fixed port (fail instead of drifting to 5174), because the port is part of the address in the QR codes.
+  server: { port: PORT, strictPort: true },
   build: { target: 'es2020', sourcemap: false },
   test: {
     environment: 'node',

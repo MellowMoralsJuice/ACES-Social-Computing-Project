@@ -10,6 +10,7 @@
  */
 import { z } from 'zod';
 import { TIME_SKIPS, freshnessAt } from '../../shared/decay.js';
+import { cleanGoals } from '../../shared/goals.js';
 import type { AdminActionRow, AdminOverview, AdminSessionRow, Breadcrumb } from '../../shared/types.js';
 import { requireAdmin } from '../_lib/auth.js';
 import { getDb, type Db } from '../_lib/db.js';
@@ -27,7 +28,6 @@ const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('set_loaf'), contributor_id: uuid, value: z.boolean() }),
   z.object({ type: z.literal('set_auto_skip'), value: z.boolean() }),
   z.object({ type: z.literal('set_prototype_version'), version: z.enum(['session_1', 'session_2']) }),
-  z.object({ type: z.literal('start_survey'), session_id: uuid.nullable() }),
   z.object({ type: z.literal('new_participant') }),
   z.object({ type: z.literal('clear_added') }),
 ]);
@@ -77,12 +77,9 @@ async function perform(db: Db, action: ActionInput): Promise<'state' | 'content'
     case 'set_prototype_version':
       await touchSettings(db, 'prototype_version = $1', [action.version]);
       return 'state';
-    case 'start_survey':
-      await touchSettings(db, 'survey_nonce = survey_nonce + 1, survey_session_id = $1::uuid', [action.session_id]);
-      return 'state';
     case 'new_participant':
       // Session reset: every phone returns to the welcome screen.
-      await touchSettings(db, 'session_epoch = session_epoch + 1, survey_session_id = null');
+      await touchSettings(db, 'session_epoch = session_epoch + 1');
       return 'state';
     case 'clear_added':
       await db.query('delete from breadcrumbs where not is_seeded');
@@ -109,8 +106,7 @@ async function overview(db: Db): Promise<AdminOverview> {
   );
   const breadcrumbs: Breadcrumb[] = crumbRows.map(mapBreadcrumb);
   const sessionRows = await db.query(
-    `select s.id, s.group_tag, (select c.display_name from contributors c where c.session_id = s.id) as guest_name, s.prototype_version, s.baseline_mode, s.gym, s.round, s.created_at, s.completed_at, s.override_active,
-            (select count(*)::int from survey_responses r where r.session_id = s.id) as answers
+    `select s.id, s.group_tag, (select c.display_name from contributors c where c.session_id = s.id) as guest_name, s.prototype_version, s.baseline_mode, s.gym, s.round, s.goals, s.created_at, s.completed_at, s.override_active
        from sessions s order by s.created_at desc limit 30`,
   );
   const sessions: AdminSessionRow[] = sessionRows.map((r) => ({
@@ -121,10 +117,10 @@ async function overview(db: Db): Promise<AdminOverview> {
     baseline_mode: Boolean(r.baseline_mode),
     gym: r.gym as AdminSessionRow['gym'],
     round: Number(r.round) === 2 ? 2 : 1,
+    goals: cleanGoals(r.goals),
     created_at: new Date(r.created_at as string).toISOString(),
     completed_at: r.completed_at ? new Date(r.completed_at as string).toISOString() : null,
     override_active: Boolean(r.override_active),
-    answers: Number(r.answers),
   }));
   const actionRows = await db.query('select id, action_type, payload, created_at from admin_actions order by created_at desc limit 60');
   const actions: AdminActionRow[] = actionRows.map((r) => ({

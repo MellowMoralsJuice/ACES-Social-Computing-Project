@@ -8,7 +8,7 @@ Breadcrumbs are the whole product: short tips other people left at one station (
 - **Everyone can read, vote, thank and add.** There are no roles and no picker: the app goes straight into the experience. Each session is anonymous and gets a made-up name like "Guest 4".
 - **Useful / Not useful** votes and a **Helped me** button that opens a one-tap thank-you the tip's author can read.
 - **Adding:** type a tip, or record up to 20 seconds of audio. If the microphone is blocked, "Type it and I will read it aloud" saves the words and phones speak them.
-- A **survey** (HUD panels over the dimmed camera), **behavior log**, **results view** and **CSV export** for the class write-up, a **plain-text baseline** for comparison, and a hidden **admin panel** for the Fast-forward (time-skip) control.
+- A one-screen **goals onboarding** ("What are you working toward?"), a **behavior log**, **results view** and **CSV export** for the class write-up, a **plain-text baseline** for comparison, and a hidden **admin panel** for the Fast-forward (time-skip) control. There is no questionnaire in the app: the team runs its own form afterwards (see section 4 for matching the two).
 
 The glasses are a picture on the phone: one continuous view, no optics, and nothing in the camera picture is recognized. There is no hologram, ghost, form feedback, pose tracking, hotspot or role in this version.
 
@@ -86,7 +86,7 @@ cp .env.example .env.local      # then paste your values into .env.local
 npm run db:setup
 ```
 
-You should see `Applied: 001_init.sql`, `Applied: 002_gyms.sql` and a seed line ending `20 breadcrumbs (16 text, 4 audio)`: ten per gym. It is safe to run again. **If your database was set up before the two-gym study was added, run `npm run db:setup` once more**: it adds the gym columns and the second gym's tips without touching existing sessions or answers.
+You should see `Applied: 001_init.sql`, `Applied: 002_gyms.sql`, `Applied: 003_goals.sql` and a seed line ending `20 breadcrumbs (16 text, 4 audio)`: ten per gym. It is safe to run again. **If your database was set up by an earlier version, run `npm run db:setup` once more**: it adds the gym columns, the second gym's tips and the goals column without touching existing sessions. Answers collected by the old in-app survey stay in the `survey_responses` table (included in `npm run db:backup`); the app no longer reads or writes it.
 
 **If the database was created by an earlier version of this prototype** (hologram, hotspots or roles), `db:setup` stops and says so. The breadcrumb model changed too much to patch in place, so rebuild it: export the CSV or run `npm run db:backup` if you want the old data, then `npm run db:reset -- --yes`. The built-in local database rebuilds itself automatically.
 
@@ -101,17 +101,18 @@ You should see `Applied: 001_init.sql`, `Applied: 002_gyms.sql` and a seed line 
 
 ### Environment variables
 
-| Variable                    | Where it is used | Value                                              |
-| --------------------------- | ---------------- | -------------------------------------------------- |
-| `DATABASE_URL`              | server           | Supabase **pooled** connection string (port 6543)  |
-| `SUPABASE_URL`              | server           | `https://<ref>.supabase.co` (Realtime and Storage) |
-| `SUPABASE_SERVICE_ROLE_KEY` | server, secret   | service role / secret key                          |
-| `VITE_SUPABASE_URL`         | browser, public  | same URL as above                                  |
-| `VITE_SUPABASE_ANON_KEY`    | browser, public  | anon / publishable key                             |
-| `ADMIN_PIN`                 | server, secret   | the team PIN for `/admin`                          |
-| `ADMIN_TOKEN_SECRET`        | server, optional | any long random string                             |
+| Variable                    | Where it is used  | Value                                              |
+| --------------------------- | ----------------- | -------------------------------------------------- |
+| `DATABASE_URL`              | server            | Supabase **pooled** connection string (port 6543)  |
+| `SUPABASE_URL`              | server            | `https://<ref>.supabase.co` (Realtime and Storage) |
+| `SUPABASE_SERVICE_ROLE_KEY` | server, secret    | service role / secret key                          |
+| `VITE_SUPABASE_URL`         | browser, public   | same URL as above                                  |
+| `VITE_SUPABASE_ANON_KEY`    | browser, public   | anon / publishable key                             |
+| `ADMIN_PIN`                 | server, secret    | the team PIN for `/admin`                          |
+| `VITE_PUBLIC_URL`           | browser, optional | the address the QR codes point to (see section 3)  |
+| `ADMIN_TOKEN_SECRET`        | server, optional  | any long random string                             |
 
-The two `VITE_` variables are baked in at build time, so **redeploy after changing them**. If the Supabase variables are missing, the app still works and simply polls every 2 seconds.
+The `VITE_` variables are baked in at build time, so **redeploy after changing them**. If the Supabase variables are missing, the app still works and simply polls every 2 seconds.
 
 ### Step 4. Check the deployment
 
@@ -137,15 +138,15 @@ The participant experience runs start to finish if the panel is never opened. Co
 | Keep fresh / Make stale (per tip)  | Keep fresh holds a tip at full freshness. Make stale makes it fade out at the next fast-forward, never mid-read. |
 | Loaf (per tip's author)            | Switches the author's Loaf badge, which also moves their tips up or down the ranking.                            |
 | Remove participant-added tips      | Deletes tips added during sessions; the seed stays. Clips in a Supabase Storage bucket are left there.           |
-| Participants and session reset     | Start survey (one phone or all), Reset session (all phones back to welcome), who has submitted.                  |
-| Links and QR codes                 | Station, two tagged-group links and the plain-text baseline; tag new sessions as session 1 or 2.                 |
+| Participants and session reset     | Who is in a session, the goals they picked, who has finished; Reset session (all phones back to welcome).        |
+| Links and QR codes                 | The study links as QR codes on one fixed address (see "QR codes that stay the same"); tag sessions as 1 or 2.    |
 | Action log                         | Every action with a timestamp.                                                                                   |
 
 The panel is deliberately plain. It lists every breadcrumb (text, then audio) with its live freshness, votes, and any thank-you notes. There are no feedback-mode controls any more. A banner appears whenever hand-steering is active (time fast-forwarded, or a pin), and sessions running at that time are flagged in the results.
 
 ### The two-round study (two gyms)
 
-The station exists in two versions. Each participant sees both, and the survey answers are compared.
+The station exists in two versions. Each participant sees both, and what they do in each (and what they tell you in your own form) is compared.
 
 |                        | Gym A: established                                                  | Gym B: new gym                                                        |
 | ---------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -157,13 +158,13 @@ The station exists in two versions. Each participant sees both, and the survey a
 
 **Run it with the two order links.** One link runs both gyms back to back on one phone:
 
-1. Welcome, then the first gym, then the full survey.
+1. Welcome, the goals question, then the first gym.
 2. A handover screen: "Next: the same station at a different gym."
-3. The second gym, then a shorter survey: the two questions about the person are not asked again, and one is added, "Which one had the more helpful tips?" (first gym / second gym / about the same, with an optional why).
+3. The second gym (the goals question is not asked again; the answer is carried over), then the thank-you.
 
 Give half your participants `/?order=ab` and the other half `/?order=ba`, so that getting used to the app is not mistaken for better tips. Nothing on screen says which gym is which or how they differ; the links say only "a" and "b". If you want participants to know the setting ("this gym opened last month"), say it yourselves, and say the matching line for both gyms.
 
-Each round is its own session. Both carry the same `participant_id`, plus `gym` (`established` or `new`) and `round` (1 or 2), in the admin panel, the results view and every CSV. The results view shows a column of average scores per gym as soon as anyone has been to gym B. For the comparison question, "the first gym" means that participant's round 1: read it together with the `gym` column.
+Each round is its own session. Both carry the same `participant_id`, plus `gym` (`established` or `new`) and `round` (1 or 2), in the admin panel, the results view and every CSV. In your own form, ask which gym had the more helpful tips as "the first" or "the second" and read it together with the `gym` and `round` columns.
 
 Votes and tips a participant adds stay in the gym they were made in. **Reset time and restore** puts both gyms back to their starting state.
 
@@ -178,23 +179,36 @@ Votes and tips a participant adds stay in the gym they were made in. **Reset tim
 | `/?order=ab` or `/?order=ba`         | The two-round study: both gyms back to back, in that order          |
 | `/?gym=a` or `/?gym=b`               | One gym by itself, for rehearsing (a = established, b = new)        |
 
-`group` can be any short word (lowercase letters, digits, `-`, `_`, up to 24 characters). The participant never sees it and it changes nothing they can do; it shows up in the admin panel, the results view and the CSV. The survey also asks everyone "How experienced are you in a gym?", so you get self-reported experience whether or not you use tagged links.
+`group` can be any short word (lowercase letters, digits, `-`, `_`, up to 24 characters). The participant never sees it and it changes nothing they can do; it shows up in the admin panel, the results view and the CSV.
 
-A phone picks up where it left off after a refresh (including mid-survey), but only if the link still matches and the session started in the last 2 hours. Opening a different link on the same phone, for example switching it from the full version to the baseline, always starts clean.
+A phone picks up where it left off after a refresh, but only if the link still matches and the session started in the last 2 hours. Opening a different link on the same phone, for example switching it from the full version to the baseline, always starts clean.
+
+### QR codes that stay the same
+
+A QR code is just a link drawn as a picture, so it only changes when the address inside it changes. The admin panel therefore builds every code on one fixed address instead of on whatever address the panel happens to be open at, and says which address that is above the codes:
+
+| How you run it                    | Address in the codes                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel (production)               | The project's production domain (`your-project.vercel.app`), not the per-deployment address that changes on every push. Nothing to set. |
+| `npm run dev:https` on a Mac      | This computer's Bonjour name, `https://<computer-name>.local:5173`. It is the same on every wifi network, unlike `192.168.x.x`.         |
+| Anything else, or to choose yours | Set `VITE_PUBLIC_URL` (in `.env.local`, or in Vercel's environment variables, then redeploy).                                           |
+
+Print or screenshot the codes once and they keep working. Two things to know about the `.local` address: phones must be on the same wifi as the laptop (as before), and a few Android phones and locked-down networks (some campus wifi) cannot open `.local` names. If a phone cannot open it, switch the codes to "This page's address" with the button above them, or deploy to Vercel, which is the most reliable for a real session. The dev server now always uses port 5173 and stops with an error if that port is taken, because the port is part of the address.
 
 ---
 
-## 4. Export survey data
+## 4. Export the data, and match it to your own form
 
 Open `/admin/results`, enter the PIN.
 
-- **Download CSV**: one row per session (so two rows for someone who did both gyms, joined by `participant_id`) with the group tag, prototype version, baseline flag, the gym, the round, the participant id, the admin-override flag, the logged behavior (tab opened first, tabs opened, seconds per tab, tips viewed, audio plays, seconds of audio listened to, clips finished, transcripts opened, votes cast, thanks sent, thank-you notes sent, See more used, filter used, tips added and of which kind, reacted to a Loaf-badged tip, reacted to a flagged tip, time-skip seen, which breadcrumbs faded) and one column per survey question.
-- **Answers, long format**: one row per answer.
+- **Download CSV**: one row per session (so two rows for someone who did both gyms, joined by `participant_id`) with `guest_name`, `finished_at`, the group tag, prototype version, baseline flag, the gym, the round, the participant id, `goals` (the onboarding answer, e.g. `build_muscle; lose_weight`; empty if skipped), the admin-override flag and the logged behavior (tab opened first, tabs opened, seconds per tab, tips viewed, audio plays, seconds of audio listened to, clips finished, transcripts opened, votes cast, thanks sent, tips added, and so on).
 - **Raw behavior log**: every event with its timestamp and metadata.
 
-The page also shows average scores per question (everyone, each group tag that appears in the data, baseline), counts for pick-one questions, free-text answers in a list, and a behavior table that highlights when the tab someone said they opened first differs from what the log shows.
+The page also shows how many people picked each goal and a behavior table with one row per session.
 
-Responses are anonymous: a session id, an optional group tag, a version, timestamps. No names or contact details are collected.
+**Matching a session to your Google Form.** The thank-you screen tells each participant the made-up name they had ("You were Guest 4 today."). Ask for that name as the first question of your form; it is the `guest_name` column in the CSV and the name in the admin panel's participant list. Someone who did both gyms has two names (one per round): the thank-you shows the second, and `participant_id` joins it to the first.
+
+Sessions are anonymous: a session id, a made-up guest name, an optional group tag, a version, timestamps. No names or contact details are collected.
 
 ### Back up before and after each session
 
@@ -246,7 +260,7 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 
 **The scripted skip.** After a participant has had tips on screen for 20 seconds, their phone shows "One week later" and the tips re-read against the new time. This skip belongs to that phone only, so several participants can run at once. Turn it off in the admin panel under Scripted time-skip. **Reset time and restore** also clears it on phones that are mid-session.
 
-**Nothing on screen explains why tips fade.** The survey asks participants what they think a faded tip means, so the app shows the fading, the freshness bar (a bar only, no word) and the time passing, and stops there. The banner says only "One week later" and the list says "1 tip faded away". The one-time Loaf hint says only that Loaf "marks a trusted contributor". Keep it that way if you edit the copy, or that survey question stops measuring anything.
+**Nothing on screen explains why tips fade.** If you ask participants what they think a faded tip means, the answer is theirs: the app shows the fading, the freshness bar (a bar only, no word) and the time passing, and stops there. The banner says only "One week later" and the list says "1 tip faded away". The one-time Loaf hint says only that Loaf "marks a trusted contributor". Keep it that way if you edit the copy, or that survey question stops measuring anything.
 
 ---
 
@@ -259,7 +273,7 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 - **Lens effects, all subtle:** a soft vignette at the rim, a faint diagonal glare, a very slight cool tint, and a thin highlight where the lens meets the frame. The middle of the view is not darkened or blurred.
 - **HUD.** Translucent dark glass panels with a soft shadow and a faint glow, rounded corners, small type, little chrome. A tiny status strip in the top right corner shows a camera dot, a battery icon and the clock (the battery is the phone's real level where the browser shares it; iPhone Safari does not, so it shows full there).
 - **Closed state.** Only the station label top left, a labeled **Breadcrumbs** button on the right with a loaf icon and a count, and **Finish**. The center is clear.
-- **The same frame holds everything:** welcome, camera permission, the main view, adding a breadcrumb, the survey (HUD panels over the dimmed live camera, one question per screen) and the thank-you.
+- **The same frame holds everything:** welcome, camera permission, the main view, adding a breadcrumb, the goals question (one HUD panel over the dimmed live camera) and the thank-you.
 
 **Phone upright**
 
@@ -268,7 +282,7 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 **The Breadcrumbs panel**
 
 - Sideways it slides in from the right and takes 45% of the lens, so the room stays visible on the left. A Close button is always there; tapping the room also closes it.
-- Two tabs, **Text** and **Audio**, each with a count. The panel opens with neither chosen, so which tab a participant goes to first is their own choice (it is logged, and the survey asks about it).
+- Two tabs, **Text** and **Audio**, each with a count. The panel opens with neither chosen, so which tab a participant goes to first is their own choice (it is logged).
 - Filter chips (All, For beginners, Fixing my wrist), the top 3 per tab, See more, a line saying how many tips faded away, and a floating **Add** button that is always visible.
 - **Text card:** tip, author, Loaf chip, Verified check, freshness bar, Helped count, Useful, Not useful, Helped me.
 - **Audio card:** a large play button, a progress bar, the duration, a Show transcript toggle, plus everything the text card has. Only one clip plays at a time. Playback stops when the panel closes or the tab changes. Nothing ever plays by itself (iPhone Safari needs a tap anyway).
@@ -286,7 +300,7 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 - Microphone blocked or recording unsupported: "Type it and I will read it aloud". The words are saved as an audio tip and every phone speaks them with browser `speechSynthesis`.
 - A new breadcrumb appears at the top of everyone's panel without a reload, the Breadcrumbs button pulses and its count ticks up.
 
-**Also built:** the plain-text baseline (a static card with three seeded text tips; no glasses, camera, panel, voting, audio or decay), the survey, the behavior log, the results view and CSV, and the admin panel.
+**Also built:** the plain-text baseline (a static card with three seeded text tips; no glasses, camera, panel, voting, audio or decay), the goals onboarding, the behavior log, the results view and CSV, and the admin panel.
 
 **Removed in this version:** the hologram layer, ghost clips, the silhouette, Follow along, Rewind / Pause, pose tracking, scripted form colors, the kill switch and the flip-camera button (gone since the previous build); and now the four tappable hotspot dots, the Novice / Expert picker and roles themselves, the full-screen "turn your phone" block, and the feedback-mode leftovers in the admin panel. In the database: no `ghosts` table, no `layer`, `hotspot` or `role` column.
 
@@ -314,12 +328,12 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 
 Tested here:
 
-- **121 automated tests pass** (`npm test`), including that the new gym mirrors the established one tip for tip, that each gym lists only its own tips, and that a person's two rounds share a participant id: the decay math and the seed table above, pins, ranking, top-3 / See more / filters / new tips on top / faded tips, duplicate hashing, the survey rules and its behavior-based branches, the behavior summary (tabs, audio plays and seconds listened), and every API route: the ten seeds and the two transcripts, anonymous sessions with guest names and optional group tags, one vote and one thanks per participant, thank-you notes (length cap, set once, visible only to the author, none on your own tip), posting text, uploading a recording (type list, file-header check, 1 MB cap, 20-second cap, rate limit, per-session cap), playing it back whole and in byte ranges, the read-aloud audio tip, input validation, PIN auth, time-skip without row rewrites, admin actions, results and CSV, and the refusal to run on an old schema.
+- **114 automated tests pass** (`npm test`), including that the new gym mirrors the established one tip for tip, that each gym lists only its own tips, and that a person's two rounds share a participant id: the decay math and the seed table above, pins, ranking, top-3 / See more / filters / new tips on top / faded tips, duplicate hashing, the onboarding goals and finishing a session, the behavior summary (tabs, audio plays and seconds listened), and every API route: the ten seeds and the two transcripts, anonymous sessions with guest names and optional group tags, one vote and one thanks per participant, thank-you notes (length cap, set once, visible only to the author, none on your own tip), posting text, uploading a recording (type list, file-header check, 1 MB cap, 20-second cap, rate limit, per-session cap), playing it back whole and in byte ranges, the read-aloud audio tip, input validation, PIN auth, time-skip without row rewrites, admin actions, results and CSV, and the refusal to run on an old schema.
 - **91 checks in a headless phone-sized browser, with no console errors**, using a stand-in camera picture and the browser's fake microphone:
   - **Landscape (844 x 390):** welcome, "Put on the glasses", the power-on, the closed state (station label, Breadcrumbs button with count, Finish, nothing else), the panel at 45% of the lens with no tab preselected, both tabs, top 3 and See more, the flagged warning, voting, Helped me and a one-tap thank-you, adding a text tip, recording, listening back, re-recording and posting an audio tip, playing the stored recording, a second phone seeing the new tip arrive without a reload, the author seeing a thank-you, the scripted "One week later" after 20 seconds, Finish, the whole survey with the right follow-ups, and the thank-you screen.
-  - **Portrait (390 x 844):** not blocked, full-screen camera, no frame, the dismissible "turn your phone" hint, the bottom sheet, swipe down to close, recording and posting, the survey, and turning to landscape mid-survey without losing the place.
+  - **Portrait (390 x 844):** not blocked, full-screen camera, no frame, the dismissible "turn your phone" hint, the bottom sheet, swipe down to close, recording and posting.
   - **Admin and the rest:** wrong PIN refused, +1 week and +1 month reaching the phone, Reset time and restore, Keep fresh and Make stale, the Loaf toggle, the action log, session reset, the results page, the baseline (no glasses, no camera request), and camera permission denied.
-  - **Five sizes** (667 x 375, 844 x 390, 932 x 430, 375 x 667, 390 x 844): 13 screens each, every control inside the view and at least 30 px, and a refresh mid-survey resuming on the same question. On the smallest sideways phone the panel takes about half the lens instead of 45%.
+  - **Five sizes** (667 x 375, 844 x 390, 932 x 430, 375 x 667, 390 x 844): 13 screens each, every control inside the view and at least 30 px. (That pass was run on the previous version, which still had the survey; the goals screen and the survey-free flow were re-run in headless Chrome at 780 x 360 and 390 x 780.) On the smallest sideways phone the panel takes about half the lens instead of 45%.
 - **A real Postgres 16** (local, not Supabase): `db:setup`, the refusal on an old-schema database, `db:reset -- --yes`, and the landscape browser run including uploading a recording and playing it back in byte ranges.
 - Typecheck, lint and the production build pass, and the zip installs, tests and builds from a clean folder.
 
@@ -349,7 +363,7 @@ Tested here:
 7. If the wifi fails, the app shows saved content and says "Offline". Keep screenshots or a screen recording as a fallback.
 8. Afterwards: `npm run db:backup`, then download the CSV.
 
-**Facilitator script (same words for everyone):** "Imagine you are wearing AR glasses in a gym. For today, this phone is your glasses. Hold it sideways and point it at the bench. People before you left tips here, and you can leave one too. There are no wrong answers; we are testing the design, not you." Stay quiet, note hesitations, step in only after about 30 seconds stuck. Do not explain why tips fade until after the survey. Debrief: say plainly that the starting tips and counts were written for the study, the two starting voices were computer-generated, the glasses were a picture on the phone, and time was simulated.
+**Facilitator script (same words for everyone):** "Imagine you are wearing AR glasses in a gym. For today, this phone is your glasses. Hold it sideways and point it at the bench. People before you left tips here, and you can leave one too. There are no wrong answers; we are testing the design, not you." Stay quiet, note hesitations, step in only after about 30 seconds stuck. Do not explain why tips fade until after they have filled in your form. Debrief: say plainly that the starting tips and counts were written for the study, the two starting voices were computer-generated, the glasses were a picture on the phone, and time was simulated.
 
 ---
 
@@ -361,8 +375,8 @@ api/            Vercel serverless functions, one file per route (12 total)
   admin/        login, actions (overrides + overview), results (JSON + CSV)
   audio.ts      plays back recordings kept in the database (local dev), with byte ranges for iPhone Safari
 db/             migrations/001_init.sql (the whole schema), migrate.ts, seed.ts, reset.ts
-shared/         types, decay + ranking, seed data + the two audio scripts, survey, behavior summary, text + audio limits
-src/            React app: App.tsx (flow), components/ (Glasses, Scene, cards, add flow, survey), lib/ (player, recorder, ...), admin/
+shared/         types, decay + ranking, seed data + the two audio scripts, onboarding goals, behavior summary, text + audio limits
+src/            React app: App.tsx (flow), components/ (Glasses, Scene, cards, add flow, onboarding), lib/ (player, recorder, ...), admin/
 public/audio/   maya.mp3 and dev.mp3 go here (generated, see section 1)
 scripts/        generate-audio.sh (edge-tts, build time), local-db.ts (PGlite for dev and tests), backup.ts
 tests/          decay.test.ts, shared.test.ts, api.test.ts
@@ -370,7 +384,7 @@ tests/          decay.test.ts, shared.test.ts, api.test.ts
 
 Where to change things for week 10:
 
-- Survey questions: `shared/survey.ts` (no schema change needed).
+- Onboarding goals: `shared/goals.ts` (no schema change needed).
 - Seed tips and the two audio scripts: `shared/seed.ts` (if you change a script, change it in `scripts/generate-audio.sh` too and regenerate). Starter phrases and limits: `shared/text.ts`. Decay numbers: the `DECAY` constant in `shared/decay.ts` (re-run `npm test`; the seed table is asserted there).
 - The look of the glasses: the "The glasses" block in `src/styles.css` (frame thickness, lens radius, vignette, glare, tint are each one rule).
 

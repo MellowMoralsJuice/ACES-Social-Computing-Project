@@ -8,16 +8,15 @@
  * Breadcrumbs opens a panel: from the right when the phone is sideways (the
  * room stays visible on the left), from the bottom when it is upright. Inside
  * are two tabs, Text and Audio. The panel opens with neither tab chosen, so
- * which one a participant goes to first is their own choice (it is logged,
- * and the survey asks about it).
+ * which one a participant goes to first is their own choice (it is logged).
  *
  * The experience runs itself: look around -> open tips -> "one week later"
- * -> survey. The admin panel can fast-forward time and pin tips, but nobody
+ * -> finish. The admin panel can fast-forward time and pin tips, but nobody
  * has to touch it.
  *
- * Wording note: nothing on screen explains WHY tips fade. The survey asks
- * participants what they think a faded tip means, so the interface shows the
- * fading and the time passing, and leaves the conclusion to them.
+ * Wording note: nothing on screen explains WHY tips fade. The team asks
+ * participants afterwards what they think a faded tip means, so the interface
+ * shows the fading and the time passing, and leaves the conclusion to them.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_SECONDS } from '../../shared/decay';
@@ -57,8 +56,6 @@ const TOAST_MS = 2600;
 const STATE_ORDER = ['fresh', 'fading', 'stale', 'gone'];
 const KIND_LABEL: Record<BreadcrumbKind, string> = { text: 'Text', audio: 'Audio' };
 
-export type SurveyFact = 'posted' | 'playedAudio';
-
 interface Props {
   session: SessionInfo;
   gym: Gym;
@@ -67,11 +64,9 @@ interface Props {
   camera: { on: boolean; status: CameraStatus };
   onCameraRetry: () => void;
   onFinish: () => void;
-  /** Things this participant did that decide which survey follow-ups they get. */
-  onFact: (fact: SurveyFact) => void;
 }
 
-export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish, onFact }: Props) {
+export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish }: Props) {
   const { settings, clock, breadcrumbs, scriptedSkip } = gym;
   const myContributorId = session.contributor.id;
   const player = usePlayer();
@@ -145,7 +140,7 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish,
         report.id,
       ),
     );
-    // Leaving the main view for any reason (survey, reset) silences the player.
+    // Leaving the main view for any reason (finish, reset) silences the player.
     return () => {
       stopAudio('closed');
       setPlaybackReporter(() => undefined);
@@ -166,7 +161,6 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish,
         { mode: usesSpeech(crumb) ? 'speech' : 'file', loaf: crumb.contributor.has_loaf_badge, state: view.state },
         crumb.id,
       );
-      onFact('playedAudio');
     }
   };
 
@@ -184,7 +178,7 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish,
     now.panelAt = null;
   }, [logTabLeft]);
 
-  // Leaving the scene any way at all (survey started remotely, reset) still closes out the log.
+  // Leaving the scene any way at all (finish, reset) still closes out the log.
   useEffect(() => () => logPanelLeft(), [logPanelLeft]);
 
   const openPanel = () => {
@@ -421,7 +415,6 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish,
 
   const onPosted = (result: CreateBreadcrumbResponse) => {
     const { breadcrumb } = result;
-    onFact('posted');
     open.current.panel = 'list';
     setPanel('list');
     chooseTab(breadcrumb.kind, 'post');
@@ -636,8 +629,8 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish,
       {confirming && (
         <div className="hud-dialog-wrap">
           <button type="button" className="hud-dialog-scrim" aria-hidden="true" tabIndex={-1} onClick={() => setConfirming(false)} />
-          <section className="hud-panel hud-dialog" role="dialog" aria-label="Finish and go to the questions?">
-            <h2>Finish and go to the questions?</h2>
+          <section className="hud-panel hud-dialog" role="dialog" aria-label="Finish here?">
+            <h2>Finish here?</h2>
             <p className="fine">You will not come back to this view.</p>
             <div className="hud-dialog-actions">
               <button type="button" className="btn btn-quiet" onClick={() => (buzz(), setConfirming(false))}>

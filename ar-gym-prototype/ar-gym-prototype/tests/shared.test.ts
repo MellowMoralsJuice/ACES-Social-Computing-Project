@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeBehavior } from '../shared/behavior';
 import type { DecayClock } from '../shared/decay';
-import { SURVEY_KEYS, SURVEY_QUESTIONS, isValidAnswer, questionsFor } from '../shared/survey';
+import { GOALS, GOAL_KEYS, GOAL_LABELS, cleanGoals } from '../shared/goals';
 import {
   AUDIO_MAX_BYTES,
   AUDIO_MAX_SECONDS,
@@ -201,151 +201,21 @@ describe('crowd control: top 3 per tab, See more, filters, new tips on top, fade
   });
 });
 
-describe('survey', () => {
-  const NONE = { posted: false, playedAudio: false };
-  const BOTH = { posted: true, playedAudio: true };
-  const keysFor = (baseline: boolean, facts: { posted: boolean; playedAudio: boolean }) => questionsFor(baseline, facts).map((q) => q.key);
-
-  it('has unique keys and no duplicate questions', () => {
-    expect(new Set(SURVEY_QUESTIONS.map((q) => q.key)).size).toBe(SURVEY_QUESTIONS.length);
-    expect(new Set(SURVEY_QUESTIONS.map((q) => q.prompt)).size).toBe(SURVEY_QUESTIONS.length);
+describe('onboarding goals', () => {
+  it('is a short list with unique keys and labels, and includes building muscle', () => {
+    expect(GOALS.length).toBeGreaterThanOrEqual(4);
+    expect(GOALS.length).toBeLessThanOrEqual(6); // one screen inside the lens, no scrolling
+    expect(new Set(GOAL_KEYS).size).toBe(GOALS.length);
+    expect(new Set(GOALS.map((g) => g.label)).size).toBe(GOALS.length);
+    expect(GOAL_LABELS.build_muscle).toBe('Build muscle');
+    for (const key of GOAL_KEYS) expect(key).toMatch(/^[a-z_]{1,24}$/);
   });
 
-  it('is about 4 minutes: 14 or 15 screens depending on what the participant did', () => {
-    expect(questionsFor(false, NONE)).toHaveLength(14);
-    expect(questionsFor(false, { posted: false, playedAudio: true })).toHaveLength(14);
-    expect(questionsFor(false, { posted: true, playedAudio: false })).toHaveLength(15);
-    expect(questionsFor(false, BOTH)).toHaveLength(15);
-  });
-
-  it("a person's second gym skips the questions about them and adds the comparison", () => {
-    const first = questionsFor(false, NONE, 1).map((q) => q.key);
-    const second = questionsFor(false, NONE, 2).map((q) => q.key);
-    expect(first).toContain('gym_comfort');
-    expect(first).toContain('gym_experience');
-    expect(first).not.toContain('gym_compare');
-    expect(second).not.toContain('gym_comfort');
-    expect(second).not.toContain('gym_experience');
-    expect(second).toContain('gym_compare');
-    // Everything about the gym itself is asked both times, in the same order.
-    const perGym = (keys: string[]) => keys.filter((k) => !['gym_comfort', 'gym_experience', 'gym_compare'].includes(k));
-    expect(perGym(second)).toEqual(perGym(first));
-    expect(perGym(first)).toContain('tips_helpful');
-    expect(second.length).toBe(first.length - 1);
-    // The comparison never says which gym was which.
-    const compare = SURVEY_QUESTIONS.find((q) => q.key === 'gym_compare')!;
-    expect(JSON.stringify(compare).toLowerCase()).not.toMatch(/novice|trainer|established|new gym|experienced/);
-    expect(isValidAnswer('gym_compare', 'the_second_gym')).toBe(true);
-    expect(isValidAnswer('gym_compare', 'gym_b')).toBe(false);
-  });
-
-  it('asks nothing about the ghost, hologram, layers, form colors, tracking, hotspots, the camera flip or roles', () => {
-    const text = JSON.stringify(SURVEY_QUESTIONS).toLowerCase();
-    for (const word of [
-      'ghost',
-      'hologram',
-      'layer',
-      'color',
-      'joint',
-      'skeleton',
-      'tracking',
-      'follow along',
-      'hotspot',
-      'flip',
-      'novice',
-      'expert ',
-    ]) {
-      expect(text, word).not.toContain(word);
-    }
-  });
-
-  it('asks what a faded tip means before any question mentions time passing', () => {
-    const keys = keysFor(false, NONE);
-    expect(keys.indexOf('faded_meaning')).toBeGreaterThan(-1);
-    expect(keys.indexOf('faded_meaning')).toBeLessThan(keys.indexOf('skip_reaction'));
-    const before = questionsFor(false, BOTH).slice(0, keysFor(false, BOTH).indexOf('faded_meaning') + 1);
-    expect(JSON.stringify(before).toLowerCase()).not.toMatch(/stale|old|time|week|decay|later/);
-  });
-
-  it('covers every required topic, in one fixed order', () => {
-    expect(keysFor(false, NONE)).toEqual([
-      'gym_comfort',
-      'gym_experience',
-      'first_tab',
-      'glasses_natural',
-      'faded_meaning',
-      'skip_reaction',
-      'tips_helpful',
-      'trust',
-      'badge_or_warning',
-      'helped_count',
-      'not_posted_why',
-      'audio_why_not',
-      'most_confusing',
-      'one_change',
-    ]);
-    expect(SURVEY_KEYS).toEqual(expect.arrayContaining(['trust_why', 'first_tab_why', 'badge_or_warning_why', 'audio_vs_reading_why']));
-  });
-
-  it('asks about self-reported experience with exactly three levels', () => {
-    const q = SURVEY_QUESTIONS.find((x) => x.key === 'gym_experience')!;
-    expect(q.prompt).toBe('How experienced are you in a gym?');
-    expect(q.options!.map((o) => o.label)).toEqual(['Brand new', 'Some experience', 'Experienced']);
-    expect(q.options!.map((o) => o.value)).toEqual(['brand_new', 'some_experience', 'experienced']);
-  });
-
-  it('the first-tab question offers Text and Audio, with values that match the logged tab names', () => {
-    const q = SURVEY_QUESTIONS.find((x) => x.key === 'first_tab')!;
-    expect(q.options!.map((o) => o.value)).toEqual(['text', 'audio', 'not_sure']);
-    expect(q.followUp).toBeTruthy(); // "and why"
-  });
-
-  it('follow-ups depend on behavior: posted or not, played audio or not', () => {
-    const posted = keysFor(false, { posted: true, playedAudio: false });
-    expect(posted).toEqual(expect.arrayContaining(['posted_why', 'posted_ease', 'audio_why_not']));
-    expect(posted).not.toContain('not_posted_why');
-    expect(posted).not.toContain('audio_vs_reading');
-    const listened = keysFor(false, { posted: false, playedAudio: true });
-    expect(listened).toEqual(expect.arrayContaining(['not_posted_why', 'audio_vs_reading']));
-    expect(listened).not.toContain('posted_why');
-    expect(listened).not.toContain('audio_why_not');
-    // Nobody is asked both sides of a branch.
-    for (const facts of [NONE, BOTH]) {
-      const keys = keysFor(false, facts);
-      expect(keys.includes('posted_why') && keys.includes('not_posted_why')).toBe(false);
-      expect(keys.includes('audio_vs_reading') && keys.includes('audio_why_not')).toBe(false);
-    }
-  });
-
-  it('the plain-text baseline drops everything it has nothing to ask about', () => {
-    const keys = keysFor(true, NONE);
-    for (const key of [
-      'first_tab',
-      'glasses_natural',
-      'faded_meaning',
-      'skip_reaction',
-      'badge_or_warning',
-      'helped_count',
-      'posted_why',
-      'not_posted_why',
-      'audio_vs_reading',
-      'audio_why_not',
-    ])
-      expect(keys, key).not.toContain(key);
-    expect(keys).toEqual(['gym_comfort', 'gym_experience', 'tips_helpful', 'trust', 'most_confusing', 'one_change']);
-  });
-
-  it('validates answers by question type', () => {
-    expect(isValidAnswer('gym_comfort', '3')).toBe(true);
-    expect(isValidAnswer('gym_comfort', '6')).toBe(false);
-    expect(isValidAnswer('first_tab', 'audio')).toBe(true);
-    expect(isValidAnswer('first_tab', 'hologram')).toBe(false);
-    expect(isValidAnswer('gym_experience', 'some_experience')).toBe(true);
-    expect(isValidAnswer('faded_meaning', 'nobody uses it any more')).toBe(true);
-    expect(isValidAnswer('faded_meaning', '')).toBe(false);
-    expect(isValidAnswer('trust_why', 'the badge')).toBe(true);
-    expect(isValidAnswer('made_up_key', 'x')).toBe(false);
-    expect(isValidAnswer('faded_meaning', 'x'.repeat(601))).toBe(false);
+  it('cleans a list: known goals only, no repeats, in the listed order', () => {
+    expect(cleanGoals(['lose_weight', 'build_muscle', 'lose_weight', 'get_rich'])).toEqual(['build_muscle', 'lose_weight']);
+    expect(cleanGoals([])).toEqual([]);
+    expect(cleanGoals(null)).toEqual([]);
+    expect(cleanGoals('build_muscle')).toEqual([]);
   });
 });
 
