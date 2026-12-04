@@ -37,6 +37,8 @@ export const SERVER_EVENT_TYPES = [
   'breadcrumb_added',
   'goals_set',
   'session_finished',
+  'breadcrumb_saved',
+  'breadcrumb_unsaved',
 ] as const;
 
 export type ClientEventType = (typeof CLIENT_EVENT_TYPES)[number];

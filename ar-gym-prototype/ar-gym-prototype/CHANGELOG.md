@@ -1,5 +1,11 @@
 # Changelog
 
+## Companion app and Save to app
+
+- **Companion app at `/app`.** For the time before and after a workout, on an iPad or a phone held normally: pick a goal (strength or endurance) and a starting point, choose someone who started where you did, find your spot on their trail, then use five tabs (Today, Saved, Stuck?, After, 8 weeks later). Team controls switch between a Day 1 and a Developed community and set the live helper's reply. See "The companion app" in the README.
+- **Save to app on the glasses.** Every tip card has a Save to app button. Saves live in `saved_breadcrumbs` (migration `004_saved.sql`) and are served by `/api/saved`; the app finds them by guest name. Logged as `breadcrumb_saved` / `breadcrumb_unsaved`.
+- **Checked:** 116 tests (2 new for `/api/saved`), typecheck, lint and build pass. Saving on the glasses and seeing the tip in the app was run end to end in headless Chrome against the dev server, with a fake camera. Not checked on a physical iPad or phone.
+
 ## Goals onboarding, no in-app questionnaire, fixed QR codes
 
 - **Onboarding.** One screen after "Put on the glasses" and before the station: "What are you working toward?" with six goals (build muscle, get stronger, lose weight, build endurance, move and feel better, learn my way around). Pick any number, or skip. Stored on the session (`sessions.goals`, migration `003_goals.sql`), copied to the same person's second round so it is asked once, logged as a `goals_set` event, and shown in the admin panel, the results view and the CSV. It does not change which tips are shown. The baseline has the same question as a plain card.

@@ -35,6 +35,11 @@ export const IconThumbDown = (p: P) => (
     <path d="M17 13V4h3a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-3zm0 0-4 8a2.5 2.5 0 0 1-2.5-2.5V15H5.3a2 2 0 0 1-2-2.4l1.3-7A2 2 0 0 1 6.6 4H17" />
   </Svg>
 );
+export const IconBookmark = (p: P) => (
+  <Svg {...p}>
+    <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z" />
+  </Svg>
+);
 export const IconHeart = (p: P) => (
   <Svg {...p}>
     <path d="M12 20s-7-4.4-9.2-8.8A5 5 0 0 1 12 6.5a5 5 0 0 1 9.2 4.7C19 15.6 12 20 12 20z" />

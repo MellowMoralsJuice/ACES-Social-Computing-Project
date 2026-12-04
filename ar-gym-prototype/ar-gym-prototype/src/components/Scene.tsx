@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_SECONDS } from '../../shared/decay';
 import type { BreadcrumbKind, CreateBreadcrumbResponse, SessionInfo, VoteValue } from '../../shared/types';
-import { ApiFailure } from '../lib/api';
+import { ApiFailure, api } from '../lib/api';
 import { crumbLabel, liveCount, offsetLabel, tabList, viewOf, type CrumbView } from '../lib/crumbs';
 import { buzz } from '../lib/feedback';
 import { checkAudioFiles, pause, play, setPlaybackReporter, stop as stopAudio, usePlayer, usesSpeech } from '../lib/player';
@@ -390,6 +390,38 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
     [say],
   );
 
+  // Tips saved to the companion app (/app). Loaded once; each tap updates the screen first, then the server.
+  const [savedIds, setSavedIds] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    let live = true;
+    api
+      .get<{ ids: string[] }>(`/api/saved?session_id=${encodeURIComponent(session.id)}`)
+      .then((r) => live && setSavedIds(new Set(r.ids)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [session.id]);
+  const save = (view: CrumbView, saved: boolean) =>
+    void guard(async () => {
+      const id = view.crumb.id;
+      const apply = (on: boolean) =>
+        setSavedIds((current) => {
+          const next = new Set(current);
+          if (on) next.add(id);
+          else next.delete(id);
+          return next;
+        });
+      apply(saved);
+      try {
+        await api.post('/api/saved', { session_id: session.id, breadcrumb_id: id, saved });
+      } catch (error) {
+        apply(!saved);
+        throw error;
+      }
+      say(saved ? `Saved. Find it in your app as ${session.contributor.display_name}` : 'Removed from your app');
+    });
+
   const vote = (view: CrumbView, value: VoteValue) => void guard(() => gym.vote(view.crumb.id, value));
   const helped = (view: CrumbView, note?: string) =>
     void guard(async () => {
@@ -590,6 +622,8 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
                 }}
                 onVote={vote}
                 onHelped={helped}
+                savedIds={savedIds}
+                onSave={save}
                 onPlayToggle={togglePlay}
                 onTranscript={(view, isOpen) => {
                   if (isOpen) track('transcript_opened', {}, view.crumb.id);

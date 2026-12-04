@@ -21,6 +21,8 @@ interface Props {
   onPlayToggle: (view: CrumbView) => void;
   onTranscript: (view: CrumbView, open: boolean) => void;
   onNotesSeen: (view: CrumbView) => void;
+  savedIds: ReadonlySet<string>;
+  onSave: (view: CrumbView, saved: boolean) => void;
 }
 
 export function TagFilters({ tag, onTag }: { tag: string | null; onTag: (tag: string | null) => void }) {
@@ -75,6 +77,8 @@ export function BreadcrumbList(props: Props) {
           onPlayToggle={() => props.onPlayToggle(view)}
           onTranscript={(open) => props.onTranscript(view, open)}
           onNotesSeen={() => props.onNotesSeen(view)}
+          saved={props.savedIds.has(view.crumb.id)}
+          onSave={(saved) => props.onSave(view, saved)}
         />
       ))}
 

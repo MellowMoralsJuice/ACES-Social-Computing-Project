@@ -30,6 +30,7 @@ Open http://localhost:5173. That is all: with no `.env.local`, the dev server st
 | What            | Where                               |
 | --------------- | ----------------------------------- |
 | Participant app | http://localhost:5173/              |
+| Companion app   | http://localhost:5173/app           |
 | Admin panel     | http://localhost:5173/admin         |
 | Results and CSV | http://localhost:5173/admin/results |
 
@@ -178,6 +179,21 @@ Votes and tips a participant adds stay in the gym they were made in. **Reset tim
 | `/?baseline=1`                       | Plain-text baseline (one static tip card)                           |
 | `/?order=ab` or `/?order=ba`         | The two-round study: both gyms back to back, in that order          |
 | `/?gym=a` or `/?gym=b`               | One gym by itself, for rehearsing (a = established, b = new)        |
+| `/app`                               | The companion app, for an iPad or a phone held normally (see below) |
+
+### The companion app (`/app`)
+
+The glasses are for the moment at the station. The companion app is for the goal over weeks, used before and after a workout. It has no camera and no glasses frame.
+
+1. **Goal.** First pull-up, stronger shoulders, or a half marathon, plus a starting point and how often. Progress is a weight, a distance or a first rep, not a body.
+2. **Trail.** People who started where you did, sorted by starting point. Pick one to follow, then tap the stop on their trail that sounds like you now: that is where your thread starts. You can move it later.
+3. **Tabs.** _Today_: your next stop, a reroute when the machine is taken, a trail-mate in the gym. _Saved_: tips saved from the glasses, found by typing the guest name ("Guest 4", or just "4"). _Stuck?_: what others asked at the hard part, Me too, and live help. _After_: aftercare from your trail and a note to log today. _8 weeks later_: you finished, so you answer someone who is stuck now.
+
+**Saving from the glasses.** Every tip card on the glasses has _Save to app_. Saves are stored on the server (`saved_breadcrumbs`, migration `004_saved.sql`; run `npm run db:setup` once on an existing database) and logged as `breadcrumb_saved` / `breadcrumb_unsaved` events. The app finds them through the guest name, across both rounds of an order link.
+
+**Team controls** (gear button): switch the community between _Day 1_ (just launched, almost nobody on each trail) and _Developed_ (week 6), type the live helper's reply, see counts, start a new participant, and clear what participants added. Me too taps, questions, answers and progress notes are kept on that device, so on a shared iPad each participant's answer is waiting at the hard part for the next one.
+
+The trails, people and questions are in `src/companion/trails.ts`, written for the study like the glasses' seed. Several names match the glasses' seeded authors on purpose.
 
 `group` can be any short word (lowercase letters, digits, `-`, `_`, up to 24 characters). The participant never sees it and it changes nothing they can do; it shows up in the admin panel, the results view and the CSV.
 

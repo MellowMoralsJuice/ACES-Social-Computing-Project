@@ -24,6 +24,7 @@ import { usePlayer, usesSpeech } from '../lib/player';
 import {
   IconCheck,
   IconChevron,
+  IconBookmark,
   IconHeart,
   IconLoaf,
   IconPause,
@@ -43,6 +44,9 @@ interface Props {
   onPlayToggle: () => void;
   onTranscript: (open: boolean) => void;
   onNotesSeen: () => void;
+  /** Saved to the companion app (see /app). */
+  saved: boolean;
+  onSave: (saved: boolean) => void;
 }
 
 /** A number that gives a small tick when it changes (and only then, not every time the card appears). */
@@ -214,7 +218,7 @@ function AudioRow({ view, onPlayToggle }: { view: CrumbView; onPlayToggle: () =>
   );
 }
 
-export function BreadcrumbCard({ view, highlighted, onVote, onHelped, onPlayToggle, onTranscript, onNotesSeen }: Props) {
+export function BreadcrumbCard({ view, highlighted, onVote, onHelped, onPlayToggle, onTranscript, onNotesSeen, saved, onSave }: Props) {
   const { crumb, state, freshness } = view;
   const isAudio = crumb.kind === 'audio';
   const classes = ['crumb', `crumb-${state}`, isAudio ? 'crumb-audio' : 'crumb-text', highlighted ? 'is-highlighted' : ''].join(' ');
@@ -362,6 +366,16 @@ export function BreadcrumbCard({ view, highlighted, onVote, onHelped, onPlayTogg
             >
               <IconHeart size={16} />
               <span>{crumb.my_helped ? 'Thanked' : 'Helped me'}</span>
+            </button>
+            <button
+              type="button"
+              className={`btn btn-vote btn-save${saved ? ' is-on' : ''}`}
+              aria-pressed={saved}
+              tabIndex={tabIndex}
+              onClick={tap(() => onSave(!saved))}
+            >
+              <IconBookmark size={16} />
+              <span>{saved ? 'Saved to app' : 'Save to app'}</span>
             </button>
           </div>
           {crumb.my_helped && noteOpen && !crumb.my_note && (

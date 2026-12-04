@@ -13,6 +13,7 @@ import helped from '../api/helped';
 import sessions from '../api/sessions';
 import state from '../api/state';
 import stations from '../api/stations';
+import saved from '../api/saved';
 import votes from '../api/votes';
 import { verifyToken } from '../api/_lib/auth';
 import type { Db } from '../api/_lib/db';
@@ -1020,6 +1021,34 @@ describe('onboarding goals and finishing', () => {
     const events = await db.query("select 1 from behavior_events where session_id = $1::uuid and event_type = 'session_finished'", [s.id]);
     expect(events).toHaveLength(1);
     expect((await update({ session_id: s.id, finished: false })).status).toBe(400);
+  });
+});
+
+describe('saving tips to the companion app', () => {
+  it('saves and unsaves a tip, and finds it by guest name across rounds', async () => {
+    const s = await newSession();
+    const tip = id('popular');
+    const save = await call<{ saved: boolean }>(saved, { method: 'POST', body: { session_id: s.id, breadcrumb_id: tip, saved: true } });
+    expect(save.status).toBe(200);
+    // Saving twice is harmless.
+    expect((await call(saved, { method: 'POST', body: { session_id: s.id, breadcrumb_id: tip, saved: true } })).status).toBe(200);
+
+    const mine = await call<{ ids: string[] }>(saved, { url: `/api/saved?session_id=${s.id}` });
+    expect(mine.json.ids).toEqual([tip]);
+
+    const number = s.contributor.display_name.replace(/\D/g, '');
+    const found = await call<{ guest: string; crumbs: Breadcrumb[] }>(saved, { url: `/api/saved?guest=${number}` });
+    expect(found.status).toBe(200);
+    expect(found.json.guest).toBe(s.contributor.display_name);
+    expect(found.json.crumbs.map((c) => c.id)).toEqual([tip]);
+
+    await call(saved, { method: 'POST', body: { session_id: s.id, breadcrumb_id: tip, saved: false } });
+    expect((await call<{ ids: string[] }>(saved, { url: `/api/saved?session_id=${s.id}` })).json.ids).toEqual([]);
+  });
+
+  it('says so when no one has that guest name', async () => {
+    const res = await call(saved, { url: '/api/saved?guest=Guest%2099999' });
+    expect(res.status).toBe(404);
   });
 });
 
