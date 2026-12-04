@@ -22,6 +22,7 @@ import {
   type Stage,
 } from '../../shared/story';
 import { buzz } from '../lib/feedback';
+import { Hologram } from './Hologram';
 import { track } from '../lib/tracker';
 
 const SCAN_MS = 280;
@@ -36,6 +37,7 @@ type Seen =
 export function QrTag({ group, stage, onAction }: { group: GoalGroup; stage: Stage; onAction: (message: string) => void }) {
   const [seen, setSeen] = useState<Seen | null>(null);
   const [helped, setHelped] = useState<Record<string, boolean>>({});
+  const [holo, setHolo] = useState<Machine | null>(null);
   const closed = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const logged = useRef(new Set<string>());
@@ -91,6 +93,10 @@ export function QrTag({ group, stage, onAction }: { group: GoalGroup; stage: Sta
     return () => window.clearInterval(timer);
   }, [group, stage]);
 
+  if (holo) {
+    const ghosts = holo.ghosts.filter((g) => g.stage === undefined || g.stage === stage);
+    return <Hologram machine={holo} ghosts={ghosts} onClose={() => setHolo(null)} />;
+  }
   if (!seen) return null;
   const left = Math.min(Math.max(seen.x, 170), window.innerWidth * 0.6);
   const top = Math.max(seen.y - 12, 150);
@@ -156,6 +162,25 @@ export function QrTag({ group, stage, onAction }: { group: GoalGroup; stage: Sta
           </div>
         );
       })}
+      {machine.ghosts.some((g) => g.stage === undefined || g.stage === stage) && (
+        <button
+          type="button"
+          className="qr-holo-button"
+          onClick={() => {
+            buzz();
+            setHolo(machine);
+            close();
+          }}
+        >
+          Watch a hologram here
+          <small>
+            {machine.ghosts
+              .filter((g) => g.stage === undefined || g.stage === stage)
+              .map((g) => g.who.split(',')[0])
+              .join(', ')}
+          </small>
+        </button>
+      )}
       <p className="qr-next-label">Where people on your trail went next</p>
       <div className="qr-tag-actions">
         {machine.next.map((n) => {

@@ -64,7 +64,7 @@ interface Props {
   camera: { on: boolean; status: CameraStatus };
   onCameraRetry: () => void;
   onFinish: () => void;
-  /** The story flow: a chip under the station ("Stronger deadlift · Visit 1, week 1") and the way back to the app. */
+  /** The story flow: a chip under the station ("Lift heavier · Visit 1, week 1") and the way back to the app. */
   story?: { badge: string; finishLabel: string; finishTitle: string; finishNote: string };
 }
 

@@ -184,7 +184,7 @@ Votes and tips a participant adds stay in the gym they were made in. **Reset tim
 
 The default link runs one story on one device, moving between the app and the glasses. One iPad per goal group works best (`/?goal=deadlift` and `/?goal=half`); a phone works too.
 
-1. **Welcome**, a short how-it-works, then **join a goal group**: _Stronger deadlift_ or _Run a half marathon_, plus where you are starting.
+1. **Welcome**, a short how-it-works, then **join a goal group**: _Lift heavier_ or _Run a half marathon_, plus where you are starting.
 2. **Before visit 1** (app): what to know going in, what to do in the glasses, and the group dashboard (people, progress, how they branched).
 3. **Visit 1, week 1** (glasses): the goal's station (_Deadlift platform_ or _Treadmills_) shows the general tips plus the week 1 tips only. Participants mark the tips that actually helped (_Helped me_) and can _Save to app_. The tips window takes about a third of the lens and uses the app's light look.
 4. **People in the room**: a teammate wears a printed code from `/qr`. The glasses read the camera picture; if the code's person shares the participant's goal, a tag floats over them ("Same goal as you", progress, Wave / Ask). The other group sees nothing.
@@ -192,7 +192,7 @@ The default link runs one story on one device, moving between the app and the gl
 6. **Visit 2, week 5** (glasses): the week 5 tips, plus _Ask your goal group_. A question is seen right away by everyone in the gym with the same goal, never by the other group, with answers appearing under it. It disappears when the asker finishes, unless they tick _Keep it_.
 7. **Answer someone** (app): pick a question from your group and answer it. Then _Done_, with an option to run the other group's story too.
 
-**Machine posters** (`/posters`, one landscape page per machine, three machines per goal group): each part of a machine has its own code. Scanning one in the glasses opens a card on the left with notes from people on the trail about that part (general ones plus the ones for this visit), _This helped_, and _where people on your trail went next_ with counts. Another group's codes open nothing. Events: `part_scanned`, `part_note_helped`, `next_stop_chosen`. Pictures: see `public/machines/README.md`.
+**Machine posters** (`/posters`, one landscape page per machine, three machines per goal group): each part of a machine has its own code. Scanning one in the glasses opens a card on the left with notes from people on the trail about that part (general ones plus the ones for this visit), _This helped_, and _where people on your trail went next_ with counts. From a part's card, _Watch a hologram here_ replays someone on the trail doing that machine's movement as a glowing see-through figure in the middle of the lens (several people per machine, different bodies, some only on visit 1 or 2), with _Slow down_ and _This helped_. Another group's codes open nothing. Events: `hologram_played`, `hologram_helped`, `part_scanned`, `part_note_helped`, `next_stop_chosen`. Pictures: see `public/machines/README.md`.
 
 Content lives in `shared/story.ts` (stations, tips per visit, seeded questions, QR people) and `src/story/content.ts` (dashboard, reminders, aftercare). Data: `sessions.goal_group` and `sessions.stage`, `breadcrumbs.stage`, `live_questions` and `live_answers` (migration `005_story.sql`; run `npm run db:setup` once on an existing database). Events: `stage_changed`, `question_asked`, `question_saved`, `question_answered`, `qr_person_seen`, `journal_logged`.
 

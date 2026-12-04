@@ -3,7 +3,7 @@
  * workout in the app, come back for a later visit, then answer someone's question.
  *
  * Two goal groups, each with its own station on the glasses:
- *   deadlift  "Stronger deadlift"     station: Deadlift platform
+ *   deadlift  "Lift heavier"          station: Lifting area (key kept as "deadlift" for the database)
  *   half      "Run a half marathon"   station: Treadmills
  * People in one group never see the other group's tips, questions or people.
  *
@@ -34,10 +34,10 @@ export interface GoalGroupInfo {
 export const GOAL_GROUPS: Record<GoalGroup, GoalGroupInfo> = {
   deadlift: {
     key: 'deadlift',
-    label: 'Stronger deadlift',
+    label: 'Lift heavier',
     kind: 'Strength',
-    blurb: 'Learn to lift a bar off the floor safely, then add weight week by week',
-    station: { id: '5f0c1a52-7d0e-4c8e-9a51-000000000003', name: 'Deadlift platform', code: 'deadlift' },
+    blurb: 'Get stronger on the big lifts (deadlift, rows, hip thrusts), adding weight week by week without getting hurt',
+    station: { id: '5f0c1a52-7d0e-4c8e-9a51-000000000003', name: 'Lifting area', code: 'deadlift' },
     metric: { label: 'Weight lifted', placeholder: '65 lb, 3 sets of 5' },
   },
   half: {
@@ -294,7 +294,7 @@ export const STORY_QUESTIONS: StoryQuestion[] = [
     id: 'd0000000-0000-4000-8000-000000000001',
     group: 'deadlift',
     author: 'Guest 2',
-    body: 'Is it normal that my lower back is sore the day after deadlifts?',
+    body: 'Is it normal that my lower back is sore the day after lifting?',
     answers: [],
   },
   {
@@ -371,8 +371,23 @@ export interface MachinePart {
   notes: PartNote[];
 }
 
+/** A hologram: someone on the trail doing this machine's movement, replayed as a see-through figure. */
+export interface Ghost {
+  who: string;
+  note: string;
+  /** Body size relative to the default figure, so different bodies show different good form. */
+  scale: number;
+  /** Seconds per rep (or per stride). */
+  tempo: number;
+  stage?: Stage;
+}
+
+export type Movement = 'hinge' | 'row' | 'thrust' | 'run' | 'bike' | 'stretch';
+
 export interface Machine {
   key: string;
+  movement: Movement;
+  ghosts: Ghost[];
   group: GoalGroup;
   name: string;
   /** The image: a local copy if one was added to public/machines, otherwise the Figma export. */
@@ -388,6 +403,12 @@ const FIGMA = 'https://www.figma.com/api/mcp/asset/';
 export const MACHINES: Machine[] = [
   {
     key: 'platform',
+    movement: 'hinge',
+    ghosts: [
+      { who: 'Coach Priya', note: 'Hips and chest rise together. The bar stays close to your legs.', scale: 1, tempo: 3.2 },
+      { who: 'Aisha, week 6', note: 'My week 1 version: lighter, slower, from blocks.', scale: 0.9, tempo: 4, stage: 1 },
+      { who: 'Leo, week 9', note: 'Past the plateau: a 3 second hold at the top.', scale: 1.08, tempo: 4.5, stage: 2 },
+    ],
     group: 'deadlift',
     name: 'Deadlift platform',
     image: '/machines/deadlift-platform.png',
@@ -433,6 +454,11 @@ export const MACHINES: Machine[] = [
   },
   {
     key: 'row',
+    movement: 'row',
+    ghosts: [
+      { who: 'Leo, week 9', note: 'Pull to the belly button, chest tall, pause.', scale: 1.05, tempo: 2.8 },
+      { who: 'Tomás, week 2', note: 'Knees soft, no swinging back.', scale: 0.95, tempo: 3.2 },
+    ],
     group: 'deadlift',
     name: 'Seated cable row',
     image: '/machines/cable-row.png',
@@ -444,8 +470,8 @@ export const MACHINES: Machine[] = [
         x: 36,
         y: 30,
         notes: [
-          { who: 'Leo, week 9', text: 'Pull to your belly button, not your chest. This builds the back your deadlift needs.' },
-          { who: 'Maya, week 7', text: 'When my deadlift stalled, heavier rows got it moving again.', stage: 2 },
+          { who: 'Leo, week 9', text: 'Pull to your belly button, not your chest. This builds the back every lift needs.' },
+          { who: 'Maya, week 7', text: 'When my lifts stalled, heavier rows got them moving again.', stage: 2 },
         ],
       },
       {
@@ -473,6 +499,11 @@ export const MACHINES: Machine[] = [
   },
   {
     key: 'thrust',
+    movement: 'thrust',
+    ghosts: [
+      { who: 'Maya, week 7', note: 'Chin tucked, push through the heels, squeeze at the top.', scale: 0.95, tempo: 2.8 },
+      { who: 'Leo, week 9', note: 'Same shape, heavier bar.', scale: 1.08, tempo: 3.2, stage: 2 },
+    ],
     group: 'deadlift',
     name: 'Hip thrust bench',
     image: '/machines/hip-thrust.png',
@@ -492,7 +523,7 @@ export const MACHINES: Machine[] = [
         y: 48,
         notes: [
           { who: 'Aisha, week 6', text: 'Use the pad. It is not a beginner thing, everyone uses it.', stage: 1 },
-          { who: 'Leo, week 9', text: 'Strong hips were what got me past 135 on the deadlift.', stage: 2 },
+          { who: 'Leo, week 9', text: 'Strong hips were what got me past my plateau on every lift.', stage: 2 },
         ],
       },
       {
@@ -510,6 +541,11 @@ export const MACHINES: Machine[] = [
   },
   {
     key: 'treadmill',
+    movement: 'run',
+    ghosts: [
+      { who: 'Rosa', note: 'Short steps, feet landing under you. Easy enough to talk.', scale: 0.95, tempo: 0.8 },
+      { who: 'Sam, week 6', note: 'A slower, smaller stride saved my shins.', scale: 1.05, tempo: 0.9, stage: 2 },
+    ],
     group: 'half',
     name: 'Treadmill',
     image: '/machines/treadmill.png',
@@ -544,6 +580,8 @@ export const MACHINES: Machine[] = [
   },
   {
     key: 'bike',
+    movement: 'bike',
+    ghosts: [{ who: 'Nina, week 3', note: 'Light resistance, smooth circles, no bouncing.', scale: 0.95, tempo: 1.1 }],
     group: 'half',
     name: 'Stationary bike',
     image: '/machines/bike.png',
@@ -581,6 +619,8 @@ export const MACHINES: Machine[] = [
   },
   {
     key: 'stretch',
+    movement: 'stretch',
+    ghosts: [{ who: 'Rosa', note: 'Back heel down, lean into the wall, 30 seconds a side.', scale: 0.95, tempo: 4 }],
     group: 'half',
     name: 'Stretching corner',
     image: '/machines/stretch.png',

@@ -1,5 +1,10 @@
 # Changelog
 
+## Hologram breadcrumbs; the strength group is about lifting in general
+
+- **Holograms.** Every machine has hologram breadcrumbs: someone on the trail doing that machine's movement (hinge, row, hip thrust, running, cycling, calf stretch), drawn live as a glowing see-through figure. Several people per machine with different body sizes, some tied to a visit. Opened from a part's card; _Slow down_ and _This helped_ (`hologram_played`, `hologram_helped`).
+- **"Lift heavier"** replaces "Stronger deadlift" as the strength group's name (station: Lifting area). The database key stays `deadlift`.
+
 ## Machine posters with codes on each part; roomier side windows
 
 - **`/posters`**: six printable machine posters (deadlift platform, seated cable row, hip thrust bench; treadmill, stationary bike, stretching corner) with photo-like pictures from the team's Figma file and a QR code on each part. In the glasses, a part's code opens notes from people on the trail about that part (general plus this visit), _This helped_, and where people on the trail went next. Only the machine's own goal group can open them.

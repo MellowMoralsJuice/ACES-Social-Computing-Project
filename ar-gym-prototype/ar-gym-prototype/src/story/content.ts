@@ -49,7 +49,7 @@ export const BEFORE: Record<GoalGroup, Record<Stage, string[]>> = {
   deadlift: {
     1: [
       'Today is about learning the hinge, not the weight.',
-      'The deadlift platform is in the back corner. Blocks are on the rack next to it.',
+      'The lifting platforms are in the back corner. Blocks are on the rack next to them.',
     ],
     2: [
       'Week 5 is where most people in your group stall. That is normal.',

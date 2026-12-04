@@ -33,6 +33,8 @@ export const CLIENT_EVENT_TYPES = [
   'part_scanned',
   'part_note_helped',
   'next_stop_chosen',
+  'hologram_played',
+  'hologram_helped',
 ] as const;
 
 export const SERVER_EVENT_TYPES = [
