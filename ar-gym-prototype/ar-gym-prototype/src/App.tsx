@@ -308,7 +308,7 @@ export function App() {
         />
         {session.stage === 2 && !booting && <GroupWindow sessionId={session.id} groupLabel={goal.label} />}
       </Glasses>
-      {!booting && <QrTag group={session.goal_group} onAction={say} />}
+      {!booting && <QrTag group={session.goal_group} stage={session.stage} onAction={say} />}
       {toast && (
         <p className="story-toast" role="status">
           {toast}

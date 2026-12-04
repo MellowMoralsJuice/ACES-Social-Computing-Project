@@ -893,27 +893,27 @@ html.is-companion body {
   color: #854f0b;
 }
 
-/* Landscape: the tips are a small floating window on the right. On visit 2 the group window sits right under it. */
+/* Landscape: the tips are a floating window on the right third of the lens. On visit 2 the group window sits under it. */
 @media (orientation: landscape) {
   .app.story .sheet {
     top: 12px;
     right: 12px;
     bottom: auto;
     height: calc(100% - 24px);
-    width: 26%;
-    min-width: 250px;
+    width: 33%;
+    min-width: 300px;
     border-radius: 18px;
   }
   .app.story.visit-2 .sheet {
-    height: calc(58% - 18px);
+    height: calc(57% - 36px);
   }
   .app.story .group-window {
     left: auto;
     right: 12px;
     bottom: 12px;
-    width: 26%;
-    min-width: 250px;
-    max-height: calc(42% - 6px);
+    width: 33%;
+    min-width: 300px;
+    max-height: calc(43% - 12px);
   }
   .app.story .group-pill {
     left: auto;
@@ -927,5 +927,173 @@ html.is-companion body {
   }
   .app.story .toast {
     bottom: 76px;
+  }
+}
+
+/* A machine part's card. */
+/* A part card docks on the left of the lens (the right third belongs to the tips), centered, so it never runs off screen. */
+.qr-part {
+  left: 28px !important;
+  top: 50% !important;
+  transform: translateY(-50%);
+  width: 340px;
+  max-height: 78vh;
+  overflow-y: auto;
+  border-color: #7f77dd;
+  transition: none;
+}
+.qr-part::after {
+  display: none;
+}
+.qr-part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qr-part-x {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #dcd8cf;
+  background: #fff;
+  font-size: 20px;
+  line-height: 1;
+  color: #17181a;
+}
+.qr-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f3f1ec;
+  border-left: 3px solid #7f77dd;
+}
+.qr-note p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+}
+.qr-note button {
+  flex: none;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #dcd8cf;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #17181a;
+}
+.qr-note button.is-on {
+  background: #1d9e75;
+  border-color: #1d9e75;
+  color: #fff;
+}
+.qr-next-label {
+  margin-top: 10px !important;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5d5f63;
+}
+.qr-tag-actions button small {
+  display: block;
+  font-weight: 500;
+  font-size: 12px;
+  color: #5d5f63;
+}
+
+/* /posters: one landscape page per machine. */
+.posters {
+  padding: 20px;
+}
+.posters-help {
+  max-width: 900px;
+  margin: 0 auto 16px;
+}
+.poster {
+  max-width: 1000px;
+  margin: 0 auto 32px;
+  break-after: page;
+  page-break-after: always;
+}
+.poster header {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.poster h1 {
+  margin: 0;
+  font-size: 34px;
+}
+.poster-group {
+  font-weight: 800;
+  font-size: 15px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #fff;
+}
+.poster-deadlift {
+  background: #534ab7;
+}
+.poster-half {
+  background: #0f6e56;
+}
+.poster-img {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #d3d1c7;
+}
+.poster-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster-code {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  width: 14%;
+  padding: 6px 6px 4px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  text-align: center;
+}
+.poster-code svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.poster-code figcaption {
+  font-size: 13px;
+  font-weight: 700;
+  color: #17181a;
+}
+@page {
+  size: landscape;
+  margin: 0.4in;
+}
+@media print {
+  .posters-help {
+    display: none;
+  }
+  .posters {
+    padding: 0;
+  }
+  .poster {
+    margin: 0;
+  }
+  .poster-img img,
+  .poster-code {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

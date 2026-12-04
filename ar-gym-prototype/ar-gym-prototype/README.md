@@ -178,6 +178,7 @@ Votes and tips a participant adds stay in the gym they were made in. **Reset tim
 | `/?baseline=1`                       | Plain-text baseline (one static tip card)                           |
 | `/?goal=deadlift` or `/?goal=half`   | The story with the goal group already picked (one iPad per group)   |
 | `/qr`                                | Printable codes for the people in the room                          |
+| `/posters`                           | Printable machine posters with a code on each part                  |
 
 ### The story flow (Friday's test)
 
@@ -190,6 +191,8 @@ The default link runs one story on one device, moving between the app and the gl
 5. **After** (app): aftercare from the group, saved tips, and a journal: what you did (weight or distance), how you feel, a note. Logged as `journal_logged` events. Then _fast-forward 4 weeks_.
 6. **Visit 2, week 5** (glasses): the week 5 tips, plus _Ask your goal group_. A question is seen right away by everyone in the gym with the same goal, never by the other group, with answers appearing under it. It disappears when the asker finishes, unless they tick _Keep it_.
 7. **Answer someone** (app): pick a question from your group and answer it. Then _Done_, with an option to run the other group's story too.
+
+**Machine posters** (`/posters`, one landscape page per machine, three machines per goal group): each part of a machine has its own code. Scanning one in the glasses opens a card on the left with notes from people on the trail about that part (general ones plus the ones for this visit), _This helped_, and _where people on your trail went next_ with counts. Another group's codes open nothing. Events: `part_scanned`, `part_note_helped`, `next_stop_chosen`. Pictures: see `public/machines/README.md`.
 
 Content lives in `shared/story.ts` (stations, tips per visit, seeded questions, QR people) and `src/story/content.ts` (dashboard, reminders, aftercare). Data: `sessions.goal_group` and `sessions.stage`, `breadcrumbs.stage`, `live_questions` and `live_answers` (migration `005_story.sql`; run `npm run db:setup` once on an existing database). Events: `stage_changed`, `question_asked`, `question_saved`, `question_answered`, `qr_person_seen`, `journal_logged`.
 

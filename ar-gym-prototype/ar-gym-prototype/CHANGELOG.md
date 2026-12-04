@@ -1,5 +1,10 @@
 # Changelog
 
+## Machine posters with codes on each part; roomier side windows
+
+- **`/posters`**: six printable machine posters (deadlift platform, seated cable row, hip thrust bench; treadmill, stationary bike, stretching corner) with photo-like pictures from the team's Figma file and a QR code on each part. In the glasses, a part's code opens notes from people on the trail about that part (general plus this visit), _This helped_, and where people on the trail went next. Only the machine's own goal group can open them.
+- **Side windows**: the tips and _Ask your goal group_ now share the right third of the lens, with a clear gap between them.
+
 ## The story flow: goal groups, two visits, live questions, QR tags
 
 - **Story replaces the two-gym study** as the participant flow: welcome, join a goal group (stronger deadlift or half marathon), visit 1 in the glasses, log the workout in the app, visit 2 four weeks later, answer someone, done (or try the other group). `/?goal=deadlift` and `/?goal=half` preselect the group, one iPad per group. The `/app` companion page from the previous change is folded into this flow and removed.

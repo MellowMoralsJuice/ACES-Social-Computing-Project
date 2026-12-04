@@ -4,7 +4,7 @@
  *   -> Before visit 2 -> [glasses] -> Answer someone -> Done (or try the other group)
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { GOAL_GROUPS, STAGES, type GoalGroup, type Stage } from '../../shared/story';
+import { GOAL_GROUPS, MACHINES, STAGES, type GoalGroup, type Stage } from '../../shared/story';
 import type { Breadcrumb, SessionInfo } from '../../shared/types';
 import { ApiFailure, api } from '../lib/api';
 import { buzz } from '../lib/feedback';
@@ -214,6 +214,10 @@ export function Before({ session, onGo }: { session: SessionInfo; onGo: () => vo
               <li>
                 Tap <b>Helped me</b> on the tips that actually help. Tap <b>Save to app</b> to keep one.
               </li>
+              <li>
+                Walk up to the machine posters for your goal and point at the codes on their parts. Each one shows notes from people on your
+                trail, and where they went next.
+              </li>
               <li>Look around the room for someone wearing a code.</li>
               {stage === 2 && (
                 <li>
@@ -226,7 +230,20 @@ export function Before({ session, onGo }: { session: SessionInfo; onGo: () => vo
             </button>
           </div>
         </div>
-        <Dashboard group={group} />
+        <div>
+          <div className="cp-box">
+            <h2>Machines on your trail</h2>
+            {MACHINES.filter((m) => m.group === group).map((m, i) => (
+              <p key={m.key}>
+                <b>{m.name}</b>
+                {i === 0 ? ' · most people start here' : ''}
+                <br />
+                <span className="cp-tag">{m.parts.map((p) => p.label.toLowerCase()).join(', ')}</span>
+              </p>
+            ))}
+          </div>
+          <Dashboard group={group} />
+        </div>
       </div>
     </AppFrame>
   );

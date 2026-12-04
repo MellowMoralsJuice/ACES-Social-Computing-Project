@@ -1,29 +1,42 @@
 /**
- * Floating tags over people in the room. Someone wears a printed QR code (print them from /qr);
- * the glasses read the camera picture a few times a second and, when the code belongs to a
- * person in the participant's own goal group, float a small tag over them. Someone in the
- * other goal group is never tagged: to this participant they are just another person.
+ * What the glasses float over printed QR codes in the room.
+ *
+ *   A person   someone wearing a code from /qr. Tagged only for participants in the same goal group.
+ *   A part     a code on a machine poster (/posters): the bar, the plates, the treadmill belt...
+ *              Shows notes about that part from people on the trail (general ones, plus the ones for
+ *              this visit) and where people on the trail went next. Another group's parts open nothing.
+ *
+ * The camera picture is read a few times a second with jsQR. A person tag follows the code; a part
+ * card stays where it was seen until it is closed or another code is seen, so it can be read and tapped.
  */
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'react';
-import { qrPerson, type GoalGroup, type QrPerson } from '../../shared/story';
+import {
+  findPart,
+  machineByKey,
+  qrPerson,
+  type GoalGroup,
+  type Machine,
+  type MachinePart,
+  type QrPerson,
+  type Stage,
+} from '../../shared/story';
 import { buzz } from '../lib/feedback';
 import { track } from '../lib/tracker';
 
 const SCAN_MS = 280;
-/** Keep the tag up briefly after the code leaves the picture, so it does not flicker. */
+/** Keep a person tag up briefly after the code leaves the picture, so it does not flicker. */
 const LINGER_MS = 1800;
-const SCAN_WIDTH = 480;
+const SCAN_WIDTH = 640;
 
-interface Seen {
-  person: QrPerson;
-  x: number;
-  y: number;
-  at: number;
-}
+type Seen =
+  | { kind: 'person'; person: QrPerson; x: number; y: number; at: number }
+  | { kind: 'part'; machine: Machine; part: MachinePart; x: number; y: number; at: number };
 
-export function QrTag({ group, onAction }: { group: GoalGroup; onAction: (message: string) => void }) {
+export function QrTag({ group, stage, onAction }: { group: GoalGroup; stage: Stage; onAction: (message: string) => void }) {
   const [seen, setSeen] = useState<Seen | null>(null);
+  const [helped, setHelped] = useState<Record<string, boolean>>({});
+  const closed = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const logged = useRef(new Set<string>());
 
@@ -33,57 +46,136 @@ export function QrTag({ group, onAction }: { group: GoalGroup; onAction: (messag
       const video = document.querySelector<HTMLVideoElement>('.camera-video');
       const c = canvas.current!;
       if (!video || video.readyState < 2 || !video.videoWidth) return;
-      const scale = SCAN_WIDTH / video.videoWidth;
-      c.width = SCAN_WIDTH;
+      const scale = Math.min(1, SCAN_WIDTH / video.videoWidth);
+      c.width = Math.round(video.videoWidth * scale);
       c.height = Math.round(video.videoHeight * scale);
       const ctx = c.getContext('2d', { willReadFrequently: true });
       if (!ctx) return;
       ctx.drawImage(video, 0, 0, c.width, c.height);
       const found = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
-      const person = found ? qrPerson(found.data) : null;
-      if (!found || !person || person.group !== group) {
-        setSeen((current) => (current && Date.now() - current.at > LINGER_MS ? null : current));
+      const text = found?.data ?? '';
+      const person = qrPerson(text);
+      const part = findPart(text);
+      const ours = (person && person.group === group) || (part && part.machine.group === group);
+      if (!found || !ours) {
+        // A person tag fades; a part card stays until closed.
+        setSeen((current) => (current?.kind === 'person' && Date.now() - current.at > LINGER_MS ? null : current));
+        if (!found) closed.current = null;
         return;
       }
+      if (closed.current === text) return; // closed while still in view: wait until it leaves the picture
       // Map the code's top edge from the camera picture to the screen (the video is object-fit: cover).
       const rect = video.getBoundingClientRect();
       const cover = Math.max(rect.width / video.videoWidth, rect.height / video.videoHeight);
       const dx = (rect.width - video.videoWidth * cover) / 2;
       const dy = (rect.height - video.videoHeight * cover) / 2;
       const loc = found.location;
-      const cx = ((loc.topLeftCorner.x + loc.topRightCorner.x) / 2 / scale) * cover + dx + rect.left;
-      const top = (Math.min(loc.topLeftCorner.y, loc.topRightCorner.y) / scale) * cover + dy + rect.top;
-      setSeen({ person, x: cx, y: top, at: Date.now() });
-      if (!logged.current.has(person.code)) {
-        logged.current.add(person.code);
+      const x = ((loc.topLeftCorner.x + loc.topRightCorner.x) / 2 / scale) * cover + dx + rect.left;
+      const y = (Math.min(loc.topLeftCorner.y, loc.topRightCorner.y) / scale) * cover + dy + rect.top;
+      if (person) setSeen({ kind: 'person', person, x, y, at: Date.now() });
+      else if (part) {
+        setSeen((current) =>
+          current?.kind === 'part' && current.part === part.part
+            ? { ...current, at: Date.now() }
+            : { kind: 'part', ...part, x, y, at: Date.now() },
+        );
+      }
+      if (!logged.current.has(text)) {
+        logged.current.add(text);
         buzz(15);
-        track('qr_person_seen', { person: person.name, group });
+        if (person) track('qr_person_seen', { person: person.name, group });
+        if (part) track('part_scanned', { machine: part.machine.key, part: part.part.key, group, stage });
       }
     };
     const timer = window.setInterval(scan, SCAN_MS);
     return () => window.clearInterval(timer);
-  }, [group]);
+  }, [group, stage]);
 
   if (!seen) return null;
-  const { person } = seen;
-  const left = Math.min(Math.max(seen.x, 150), window.innerWidth - 150);
-  const top = Math.max(seen.y - 12, 120);
+  const left = Math.min(Math.max(seen.x, 170), window.innerWidth * 0.6);
+  const top = Math.max(seen.y - 12, 150);
+
+  if (seen.kind === 'person') {
+    const { person } = seen;
+    return (
+      <div className="qr-tag" style={{ left, top }} role="status">
+        <p className="qr-tag-kicker">Same goal as you</p>
+        <p className="qr-tag-name">{person.name}</p>
+        <p className="qr-tag-line">{person.status}</p>
+        <p className="qr-tag-note">{person.note}</p>
+        <div className="qr-tag-actions">
+          <button
+            type="button"
+            onClick={() => (buzz(), onAction(`You waved. ${person.name} sees a small marker: someone on your trail said hi.`))}
+          >
+            Wave
+          </button>
+          <button type="button" onClick={() => (buzz(), onAction(`${person.name} got a nudge that someone on the trail has a question.`))}>
+            Ask {person.name}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const { machine, part } = seen;
+  const notes = part.notes.filter((n) => n.stage === undefined || n.stage === stage);
+  const close = () => {
+    buzz();
+    closed.current = `holofit:part:${machine.group}:${machine.key}:${part.key}`;
+    setSeen(null);
+  };
   return (
-    <div className="qr-tag" style={{ left, top }} role="status">
-      <p className="qr-tag-kicker">Same goal as you</p>
-      <p className="qr-tag-name">{person.name}</p>
-      <p className="qr-tag-line">{person.status}</p>
-      <p className="qr-tag-note">{person.note}</p>
+    <div className="qr-tag qr-part" style={{ left, top }} role="dialog" aria-label={`${machine.name}: ${part.label}`}>
+      <div className="qr-part-head">
+        <p className="qr-tag-kicker">{machine.name} · on your trail</p>
+        <button type="button" className="qr-part-x" aria-label="Close" onClick={close}>
+          ×
+        </button>
+      </div>
+      <p className="qr-tag-name">{part.label}</p>
+      {notes.map((n) => {
+        const id = `${machine.key}:${part.key}:${n.text}`;
+        return (
+          <div key={id} className="qr-note">
+            <p>
+              <b>{n.who}:</b> {n.text}
+            </p>
+            <button
+              type="button"
+              className={helped[id] ? 'is-on' : ''}
+              aria-pressed={Boolean(helped[id])}
+              onClick={() => {
+                buzz();
+                if (!helped[id]) track('part_note_helped', { machine: machine.key, part: part.key, who: n.who, stage });
+                setHelped((h) => ({ ...h, [id]: !h[id] }));
+              }}
+            >
+              {helped[id] ? 'Helped' : 'This helped'}
+            </button>
+          </div>
+        );
+      })}
+      <p className="qr-next-label">Where people on your trail went next</p>
       <div className="qr-tag-actions">
-        <button
-          type="button"
-          onClick={() => (buzz(), onAction(`You waved. ${person.name} sees a small marker: someone on your trail said hi.`))}
-        >
-          Wave
-        </button>
-        <button type="button" onClick={() => (buzz(), onAction(`${person.name} got a nudge that someone on the trail has a question.`))}>
-          Ask {person.name}
-        </button>
+        {machine.next.map((n) => {
+          const to = machineByKey(machine.group, n.machine);
+          if (!to) return null;
+          return (
+            <button
+              key={n.machine}
+              type="button"
+              onClick={() => {
+                track('next_stop_chosen', { from: machine.key, to: to.key, stage });
+                onAction(`Next stop: ${to.name}. ${n.people} people on your trail went there next.`);
+                close();
+              }}
+            >
+              {to.name}
+              <small>{n.people} people</small>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

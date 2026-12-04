@@ -10,11 +10,12 @@ const Admin = lazy(() => import('./admin/Admin'));
 const Results = lazy(() => import('./admin/Results'));
 // Printable QR codes for the people in the room (/qr).
 const QrSheet = lazy(() => import('./story/QrSheet'));
+const Posters = lazy(() => import('./story/Posters'));
 
 const path = window.location.pathname.replace(/\/+$/, '');
 const isAdmin = path === '/admin' || path.startsWith('/admin/');
 document.documentElement.classList.toggle('is-admin', isAdmin);
-const isQr = path === '/qr';
+const isQr = path === '/qr' || path === '/posters';
 // The story's app screens scroll like a normal page; the glasses do not. App.tsx switches this.
 document.documentElement.classList.toggle('is-companion', isQr);
 
@@ -30,7 +31,7 @@ if (!isAdmin && !isQr) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Suspense fallback={<p className="loading">Loading…</p>}>
-      {path === '/admin/results' ? <Results /> : isAdmin ? <Admin /> : isQr ? <QrSheet /> : <App />}
+      {path === '/admin/results' ? <Results /> : isAdmin ? <Admin /> : path === '/posters' ? <Posters /> : isQr ? <QrSheet /> : <App />}
     </Suspense>
   </StrictMode>,
 );
