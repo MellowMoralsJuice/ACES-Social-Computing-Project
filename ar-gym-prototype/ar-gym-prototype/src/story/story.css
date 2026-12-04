@@ -583,8 +583,6 @@ html.is-companion body {
 /* ---- Story: the glasses ------------------------------------------------------------------- */
 /* The tips window takes about a third of the lens and reads like the app: light cards, colored edges. */
 .app.story .sheet {
-  width: 34%;
-  min-width: 290px;
   --text: #17181a;
   --muted: #5d5f63;
   --card: #ffffff;
@@ -893,4 +891,41 @@ html.is-companion body {
 .app.story .sheet .crumb-flag,
 .app.story .sheet .flag-warning {
   color: #854f0b;
+}
+
+/* Landscape: the tips are a small floating window on the right. On visit 2 the group window sits right under it. */
+@media (orientation: landscape) {
+  .app.story .sheet {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    height: calc(100% - 24px);
+    width: 26%;
+    min-width: 250px;
+    border-radius: 18px;
+  }
+  .app.story.visit-2 .sheet {
+    height: calc(58% - 18px);
+  }
+  .app.story .group-window {
+    left: auto;
+    right: 12px;
+    bottom: 12px;
+    width: 26%;
+    min-width: 250px;
+    max-height: calc(42% - 6px);
+  }
+  .app.story .group-pill {
+    left: auto;
+    right: 12px;
+    bottom: 12px;
+  }
+  /* The right edge belongs to the two windows, so the way out moves to the left. */
+  .app.story .finish-button {
+    right: auto;
+    left: 16px;
+  }
+  .app.story .toast {
+    bottom: 76px;
+  }
 }

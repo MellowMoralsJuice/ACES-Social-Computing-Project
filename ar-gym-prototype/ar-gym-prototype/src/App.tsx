@@ -288,7 +288,7 @@ export function App() {
   const visit = STAGES[session.stage];
   const cameraLive = cameraStatus === 'live';
   return (
-    <div className="app story">
+    <div className={`app story visit-${session.stage}`}>
       <Camera key={cameraKey} enabled onStatus={onCameraStatus} />
       <Glasses off={false} booting={booting} dim={false} cameraLive={cameraLive}>
         <Scene
