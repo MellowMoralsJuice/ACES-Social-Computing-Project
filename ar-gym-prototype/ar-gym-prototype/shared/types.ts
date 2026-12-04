@@ -3,6 +3,7 @@
  * Both sides import from here so the API contract cannot drift.
  */
 
+import type { GoalGroup, Stage } from './story.js';
 import type { GoalKey } from './goals.js';
 
 export type PrototypeVersion = 'session_1' | 'session_2';
@@ -112,6 +113,9 @@ export interface SessionInfo {
   clock_skip_seconds: number;
   /** The friendly made-up name this participant posts under ("Guest 4"). Everyone gets one. */
   contributor: Contributor;
+  /** The story flow: the goal group chosen in the app (null outside the story), and the visit. */
+  goal_group: GoalGroup | null;
+  stage: Stage;
 }
 
 /** GET /api/state — the one lightweight endpoint polled as the Realtime fallback. */

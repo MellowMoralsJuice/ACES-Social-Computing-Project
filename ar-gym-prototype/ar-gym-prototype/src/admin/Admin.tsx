@@ -312,13 +312,10 @@ function Panel({ token, signOut }: { token: string; signOut: () => void }) {
             </div>
           )}
           <div className="qr-grid">
-            <Qr url={`${origin}/?order=ab`} label="Study: gym A, then gym B" />
-            <Qr url={`${origin}/?order=ba`} label="Study: gym B, then gym A" />
-            <Qr url={`${origin}/?gym=a`} label="Gym A only (rehearsal)" />
-            <Qr url={`${origin}/?gym=b`} label="Gym B only (rehearsal)" />
-            <Qr url={`${origin}/?s=shoulder-press`} label="Station: shoulder press" />
-            <Qr url={`${origin}/?group=novice`} label="Tagged group: novice" />
-            <Qr url={`${origin}/?group=expert`} label="Tagged group: expert" />
+            <Qr url={`${origin}/`} label="The story (participant picks a goal group)" />
+            <Qr url={`${origin}/?goal=deadlift`} label="iPad 1: deadlift group" />
+            <Qr url={`${origin}/?goal=half`} label="iPad 2: half marathon group" />
+            <Qr url={`${origin}/qr`} label="Printable codes for people in the room" />
             <Qr url={`${origin}/?baseline=1`} label="Plain-text baseline" />
           </div>
           <div className="abtn-row">

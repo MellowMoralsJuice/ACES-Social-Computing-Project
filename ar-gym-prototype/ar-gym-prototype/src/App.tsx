@@ -1,37 +1,30 @@
 /**
- * Participant app: welcome -> (camera permission) -> goals -> the glasses view -> thank you.
+ * The participant flow: a story that moves between the app and the glasses on one device
+ * (an iPad per goal group works best; a phone works too).
  *
- * Everything a participant sees sits inside the glasses (see Glasses.tsx): the
- * welcome, the goals onboarding, the main view, adding a breadcrumb and the thank-you.
- * There is no questionnaire in the app: the team runs its own form afterwards, and the
- * thank-you screen shows the participant's made-up name so the two can be matched.
- * Turned sideways the phone looks like a pair of smart glasses; upright it is a
- * plain full-screen camera with the same controls.
+ *   welcome -> join a goal group -> before visit 1 -> GLASSES (visit 1) -> after: log the workout
+ *   -> before visit 2 ("four weeks later") -> GLASSES (visit 2, ask your group) -> answer someone
+ *   -> done, or try the other goal group
  *
- * There are no accounts and no roles. Starting creates an anonymous session on
- * the server, which also hands out a friendly made-up name ("Guest 4"). Its id
- * is kept in this browser so a refresh does not lose the participant's place.
+ * In the glasses the participant sees the station for their goal (deadlift platform or
+ * treadmills), with the general tips plus the tips for this visit. People wearing a printed QR
+ * code who share the goal get a floating tag (see story/QrTag.tsx); nobody else does.
+ *
+ * There are no accounts and no roles. Joining creates an anonymous session with a made-up name
+ * ("Guest 4"). Its id is kept in this browser so a refresh does not lose the participant's place.
  *
  * Links the team can hand out (also shown as QR codes in the admin panel):
- *   /                       the full experience
- *   /?group=novice          the same, silently tagged for analysis (any short word works)
- *   /?group=expert
- *   /?baseline=1            the plain-text baseline version
- *   /?s=shoulder-press      the station QR code
- *   /?order=ab  /?order=ba  the two-round study: both gyms back to back, in that order
- *   /?gym=a     /?gym=b     one gym by itself (a = established, b = new), for rehearsing
- *
- * The two-round study: the station exists in two versions ("gyms") that differ only in
- * what the tips say. An order link runs welcome -> goals -> gym 1 -> a short handover
- * screen -> gym 2 -> thank you. Each round is its own session on the server; the second
- * carries the first one's participant id and goals, so the two can be paired and the
- * goals are asked once.
- * Nothing on screen says which gym is which.
+ *   /                       the story
+ *   /?goal=deadlift         the story, with the goal group already picked (one iPad per group)
+ *   /?goal=half
+ *   /?group=novice          silently tagged for analysis (any short word works)
+ *   /?baseline=1            the plain-text baseline: shoulder press tips on a static card
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GoalKey } from '../shared/goals';
-import { GYM_LETTERS, NEW_GYM_STATION, STATIONS } from '../shared/seed';
-import type { Gym, SessionInfo } from '../shared/types';
+import { STATION } from '../shared/seed';
+import { GOAL_GROUPS, STAGES, type GoalGroup } from '../shared/story';
+import type { SessionInfo } from '../shared/types';
 import { Baseline } from './components/Baseline';
 import { Camera, type CameraStatus } from './components/Camera';
 import { Glasses } from './components/Glasses';
@@ -44,46 +37,33 @@ import { buzz } from './lib/feedback';
 import { KEYS, loadJson, removeKey, saveJson } from './lib/storage';
 import { flush, setTrackerSession, track } from './lib/tracker';
 import { useGym } from './lib/useGym';
+import { After, Answer, Before, Done, Join, Welcome } from './story/AppScreens';
+import { GroupWindow } from './story/GroupWindow';
+import { QrTag } from './story/QrTag';
+import './story/story.css';
 
-/** 'goals' is the onboarding question; 'between' is the handover screen after the first gym in a two-round link. */
-type Stage = 'welcome' | 'goals' | 'scene' | 'between' | 'thanks';
+type Stage = 'welcome' | 'join' | 'before' | 'gym' | 'after' | 'answer' | 'done' | 'goals' | 'scene' | 'thanks';
 
 /** A saved session is resumed after a refresh only if it started within this window. */
-const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
+const RESUME_WINDOW_MS = 3 * 60 * 60 * 1000;
 /** The power-on animation after "Put on the glasses". */
 const BOOT_MS = 1100;
+const TOAST_MS = 3200;
 
 interface SavedSession {
   session: SessionInfo;
   stage: Stage;
   epoch: number | null;
-  camera: boolean;
-  /** 'ab' or 'ba' when the session was started from a two-round link. */
-  order?: string | null;
 }
 
 function readParams() {
   const params = new URLSearchParams(window.location.search);
   const group = (params.get('group') ?? '').trim().toLowerCase();
-  const station = params.get('s');
-  const baseline = params.get('baseline') === '1';
-  const order = (params.get('order') ?? '').toLowerCase();
-  const single: Gym = GYM_LETTERS[(params.get('gym') ?? '').toLowerCase()] ?? (station === NEW_GYM_STATION.code ? 'new' : 'established');
-  // The gyms this link visits, in order. The plain-text baseline is always one round at the established gym.
-  const twoRounds = !baseline && (order === 'ab' || order === 'ba');
-  const plan: Gym[] = baseline
-    ? ['established']
-    : order === 'ab'
-      ? ['established', 'new']
-      : order === 'ba'
-        ? ['new', 'established']
-        : [single];
+  const goal = (params.get('goal') ?? '').toLowerCase();
   return {
-    plan,
-    order: twoRounds ? order : null,
-    // A silent tag for analysis. Anything that is not a short plain word is ignored.
     group: /^[a-z0-9_-]{1,24}$/.test(group) ? group : null,
-    baseline,
+    baseline: params.get('baseline') === '1',
+    goal: goal === 'deadlift' || goal === 'half' ? (goal as GoalGroup) : null,
   };
 }
 
@@ -92,59 +72,51 @@ export function App() {
   const saved = useMemo(() => {
     const stored = loadJson<SavedSession>(KEYS.session);
     if (!stored?.session) return null;
-    // Resume only a session that matches this link and is recent. A phone handed from the
-    // full version to the baseline link (or from one group's link to another) must start clean.
     const age = Date.now() - new Date(stored.session.created_at).getTime();
-    const mismatch =
-      params.group !== (stored.session.group ?? null) ||
-      params.baseline !== stored.session.baseline_mode ||
-      params.order !== (stored.order ?? null) ||
-      params.plan[(stored.session.round ?? 1) - 1] !== stored.session.gym;
+    const mismatch = params.group !== (stored.session.group ?? null) || params.baseline !== stored.session.baseline_mode;
     if (mismatch || !(age >= 0 && age < RESUME_WINDOW_MS)) {
       removeKey(KEYS.session);
       return null;
     }
     return stored;
   }, [params]);
+
   const [session, setSession] = useState<SessionInfo | null>(saved?.session ?? null);
   const [stage, setStage] = useState<Stage>(saved?.session ? saved.stage : 'welcome');
   const [busy, setBusy] = useState(false);
   const [booting, setBooting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
 
-  const [cameraOn, setCameraOn] = useState(Boolean(saved?.camera && saved.session && saved.stage !== 'welcome'));
+  const inGym = stage === 'gym' || stage === 'scene';
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>('idle');
   const [cameraKey, setCameraKey] = useState(0);
   const portrait = useIsPortrait();
 
-  // Which gym is on screen. On the handover screen the second gym is already loading behind it.
-  const currentGym: Gym = stage === 'between' ? (params.plan[1] ?? params.plan[0]) : (session?.gym ?? params.plan[0]);
-  const gym = useGym(session, STATIONS[currentGym].code);
+  const stationCode = session?.goal_group ? GOAL_GROUPS[session.goal_group].station.code : STATION.code;
+  const gym = useGym(session, stationCode);
   const epochAtStart = useRef<number | null>(saved?.epoch ?? null);
 
   useEffect(() => {
     setTrackerSession(session?.id ?? null);
   }, [session?.id]);
 
-  // Remember where this participant is.
   useEffect(() => {
-    if (session) {
-      saveJson(KEYS.session, {
-        session,
-        stage,
-        epoch: epochAtStart.current,
-        camera: cameraOn,
-        order: params.order,
-      } satisfies SavedSession);
-    }
-  }, [session, stage, cameraOn, params.order]);
+    if (session) saveJson(KEYS.session, { session, stage, epoch: epochAtStart.current } satisfies SavedSession);
+  }, [session, stage]);
+
+  const say = useCallback((message: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(message);
+    toastTimer.current = window.setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
 
   const reset = useCallback(() => {
     void flush();
     removeKey(KEYS.session);
     setSession(null);
     setStage('welcome');
-    setCameraOn(false);
     setBooting(false);
     setError(null);
     epochAtStart.current = null;
@@ -157,108 +129,100 @@ export function App() {
     if (gym.sessionLost || gym.settings.session_epoch !== epochAtStart.current) reset();
   }, [gym.synced, gym.sessionLost, gym.settings.session_epoch, session, reset]);
 
-  /** "Put on the glasses": start the session, ask for the camera, play the power-on. */
-  const start = async () => {
+  const attempt = async (action: () => Promise<void>, fallback: string) => {
     if (busy) return;
-    buzz(20);
     setBusy(true);
     setError(null);
     try {
-      const created = await api.post<SessionInfo>('/api/sessions', { group: params.group, baseline: params.baseline, gym: params.plan[0] });
-      epochAtStart.current = gym.synced ? gym.settings.session_epoch : null;
-      setTrackerSession(created.id);
-      setSession(created);
-      setStage('goals');
-      // The baseline is a plain card: it never asks for the camera and has no glasses to put on.
-      if (!created.baseline_mode) {
-        setCameraOn(true); // this is what makes the phone ask for permission
-        setBooting(true);
-        window.setTimeout(() => setBooting(false), BOOT_MS);
-        track('glasses_on', { orientation: window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape' });
-      }
+      await action();
     } catch (failure) {
-      setError(failure instanceof ApiFailure ? failure.message : 'Could not start. Please try again.');
+      setError(failure instanceof ApiFailure ? failure.message : fallback);
     } finally {
       setBusy(false);
     }
   };
+
+  const createSession = async (body: Record<string, unknown>) => {
+    const created = await api.post<SessionInfo>('/api/sessions', { group: params.group, ...body });
+    epochAtStart.current = gym.synced ? gym.settings.session_epoch : null;
+    setTrackerSession(created.id);
+    setSession(created);
+    return created;
+  };
+
+  // ---- Story actions ----
+  const join = (goal: GoalGroup) =>
+    attempt(async () => {
+      await createSession({ goal_group: goal });
+      track('app_opened', { screen: 'before', goal });
+      setStage('before');
+    }, 'Could not join. Check the wifi and try again.');
+
+  const enterGym = () => {
+    setStage('gym');
+    setBooting(true);
+    window.setTimeout(() => setBooting(false), BOOT_MS);
+    track('glasses_on', { orientation: portrait ? 'portrait' : 'landscape', visit: session?.stage ?? 1 });
+  };
+
+  const leaveGym = useCallback(() => {
+    if (!session) return;
+    void flush();
+    setStage(session.stage === 1 ? 'after' : 'answer');
+  }, [session]);
+
+  const nextVisit = () =>
+    attempt(async () => {
+      if (!session) return;
+      await api.post('/api/sessions', { session_id: session.id, stage: 2 });
+      setSession({ ...session, stage: 2 });
+      setStage('before');
+    }, 'Could not move on. Check the wifi and try again.');
+
+  const finishStory = () => {
+    if (!session) return;
+    void flush();
+    void api.post('/api/sessions', { session_id: session.id, finished: true }).catch(() => undefined);
+    setStage('done');
+  };
+
+  const otherGroup = () =>
+    attempt(async () => {
+      if (!session?.goal_group) return;
+      const other: GoalGroup = session.goal_group === 'deadlift' ? 'half' : 'deadlift';
+      await flush();
+      await createSession({ goal_group: other, after: session.id });
+      setStage('before');
+    }, 'Could not switch groups. Try again.');
+
+  // ---- The plain-text baseline (unchanged): shoulder press tips on a card ----
+  const startBaseline = () =>
+    attempt(async () => {
+      await createSession({ baseline: true });
+      setStage('goals');
+    }, 'Could not start. Please try again.');
+  const saveGoals = (goals: GoalKey[]) =>
+    attempt(async () => {
+      if (!session) return;
+      const r = await api.post<{ goals: GoalKey[] }>('/api/sessions', { session_id: session.id, goals });
+      setSession({ ...session, goals: r.goals });
+      setStage('scene');
+    }, 'Could not save that. Check the wifi, then try again.');
 
   const onCameraStatus = useCallback((status: CameraStatus) => {
     setCameraStatus(status);
     if (status === 'live') track('camera_ready', {});
     if (status === 'denied' || status === 'unavailable') track('camera_denied', { status });
   }, []);
+  const retryCamera = useCallback(() => setCameraKey((k) => k + 1), []);
 
-  const retryCamera = useCallback(() => {
-    setCameraOn(true);
-    setCameraKey((k) => k + 1);
-  }, []);
-
-  // Log every turn of the phone, so time spent in each orientation can be seen in the data.
+  useWakeLock(inGym);
+  // The app screens scroll like a page; the glasses view does not.
   useEffect(() => {
-    if (session) track('orientation_changed', { orientation: portrait ? 'portrait' : 'landscape' });
-  }, [portrait, session]);
+    document.documentElement.classList.toggle('is-companion', !inGym && !params.baseline);
+  }, [inGym, params.baseline]);
 
-  /** The onboarding answer (none = skipped). It is saved on the session before the station opens. */
-  const saveGoals = async (goals: GoalKey[]) => {
-    if (busy || !session) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const saved = await api.post<{ goals: GoalKey[] }>('/api/sessions', { session_id: session.id, goals });
-      setSession({ ...session, goals: saved.goals });
-      setStage('scene');
-    } catch (failure) {
-      setError(failure instanceof ApiFailure ? failure.message : 'Could not save that. Check the wifi, then try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /** Finish: mark the session complete. In a two-round link the first gym leads to the second, not to the thank-you. */
-  const finish = useCallback(() => {
-    if (!session) return;
-    void flush();
-    // Best effort: the participant moves on even if this one request is lost.
-    void api.post('/api/sessions', { session_id: session.id, finished: true }).catch(() => undefined);
-    setStage(session.round === 1 && params.plan.length === 2 ? 'between' : 'thanks');
-  }, [session, params.plan]);
-
-  /** "Go to the second gym": a new session for the same person, at the other gym. */
-  const nextRound = async () => {
-    if (busy || !session) return;
-    buzz(20);
-    setBusy(true);
-    setError(null);
-    try {
-      await flush(); // the first round's last events belong to the first session
-      const created = await api.post<SessionInfo>('/api/sessions', {
-        group: params.group,
-        baseline: false,
-        gym: params.plan[1],
-        after: session.id,
-      });
-      setTrackerSession(created.id);
-      setSession(created);
-      setStage('scene');
-      track('glasses_on', { orientation: window.matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape', round: 2 });
-    } catch (failure) {
-      setError(failure instanceof ApiFailure ? failure.message : 'Could not start. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const baseline = session ? session.baseline_mode : params.baseline;
-  // The camera stays on behind the goals and the thank-you (dimmed), so the glasses never "come off".
-  const guestName = session?.contributor.display_name ?? null;
-  const showCamera = cameraOn && !baseline && stage !== 'welcome';
-  const cameraLive = showCamera && cameraStatus === 'live';
-  // Nobody touches the phone while reading or listening to a tip, so keep the screen from dimming or locking.
-  useWakeLock(stage === 'scene');
-
-  // ---- The plain-text baseline: no glasses, no camera ---------------------------------------
-  if (baseline) {
+  if (params.baseline) {
     return (
       <div className="app app-plain">
         {stage === 'welcome' && (
@@ -272,7 +236,7 @@ export function App() {
                   {error}
                 </p>
               )}
-              <button type="button" className="btn btn-primary btn-xl btn-wide" disabled={busy} onClick={() => void start()}>
+              <button type="button" className="btn btn-primary btn-xl btn-wide" disabled={busy} onClick={() => void startBaseline()}>
                 <span>{busy ? 'Starting…' : 'Start'}</span>
                 <IconArrow />
               </button>
@@ -280,18 +244,11 @@ export function App() {
           </main>
         )}
         {stage === 'goals' && session && <Onboarding plain busy={busy} error={error} onDone={(goals) => void saveGoals(goals)} />}
-        {stage === 'scene' && session && <Baseline station={gym.station} breadcrumbs={gym.breadcrumbs} onFinish={finish} />}
-        {stage === 'thanks' && (
+        {stage === 'scene' && session && <Baseline station={gym.station} breadcrumbs={gym.breadcrumbs} onFinish={finishStory} />}
+        {stage === 'done' && (
           <main className="screen">
             <section className="panel plain-card">
-              <p className="eyebrow">All done</p>
               <h1>Thank you. That helps a lot.</h1>
-              {guestName && (
-                <p className="guest-code">
-                  You were <strong>{guestName}</strong> today.
-                </p>
-              )}
-              <p className="fine">Please hand the phone back to the team.</p>
               <button type="button" className="btn btn-primary btn-xl btn-wide" onClick={() => (buzz(), reset())}>
                 <span>Start over for the next person</span>
                 <IconArrow />
@@ -303,97 +260,60 @@ export function App() {
     );
   }
 
-  // ---- The glasses ---------------------------------------------------------------------------
+  // ---- The app screens ----
+  if (!inGym || !session?.goal_group) {
+    if (stage === 'welcome' || !session) {
+      return stage === 'join' ? (
+        <Join busy={busy} error={error} preset={params.goal} onJoin={(g) => void join(g)} />
+      ) : (
+        <Welcome busy={busy} error={error} onStart={() => (buzz(), setStage('join'))} />
+      );
+    }
+    if (stage === 'before') return <Before session={session} onGo={enterGym} />;
+    if (stage === 'after') return <After session={session} onNext={() => void nextVisit()} />;
+    if (stage === 'answer') return <Answer session={session} onDone={finishStory} />;
+    return (
+      <Done
+        session={session}
+        canSwitch={session.round === 1}
+        busy={busy}
+        onOther={() => void otherGroup()}
+        onRestart={() => (buzz(), reset())}
+      />
+    );
+  }
+
+  // ---- The glasses ----
+  const goal = GOAL_GROUPS[session.goal_group];
+  const visit = STAGES[session.stage];
+  const cameraLive = cameraStatus === 'live';
   return (
-    <div className="app">
-      <Camera key={cameraKey} enabled={showCamera} onStatus={onCameraStatus} />
-
-      <Glasses
-        off={stage === 'welcome'}
-        booting={booting}
-        dim={stage === 'goals' || stage === 'between' || stage === 'thanks'}
-        cameraLive={cameraLive}
-      >
-        {stage === 'welcome' && (
-          <main className="hud-center">
-            <section className="welcome">
-              <p className="eyebrow">Gym Glasses</p>
-              <h1>For today, this phone is a pair of smart glasses.</h1>
-              {/* The one-line explanation comes before the phone's own permission prompt. */}
-              <p className="fine">
-                Your phone will ask to use its camera so you can see the room through them. Nothing is recorded or saved.
-              </p>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="button" className="btn btn-primary btn-xl" disabled={busy} onClick={() => void start()}>
-                <span>{busy ? 'Starting…' : 'Put on the glasses'}</span>
-                {!busy && <IconArrow />}
-              </button>
-            </section>
-          </main>
-        )}
-
-        {/* Shown once the power-on has played, so the question arrives in a lit lens. */}
-        {stage === 'goals' && session && !booting && <Onboarding busy={busy} error={error} onDone={(goals) => void saveGoals(goals)} />}
-
-        {stage === 'scene' && session && (
-          <Scene
-            key={session.id}
-            session={session}
-            gym={gym}
-            portrait={portrait}
-            camera={{ on: cameraOn, status: cameraStatus }}
-            onCameraRetry={retryCamera}
-            onFinish={finish}
-          />
-        )}
-
-        {/* Between the two gyms. It says a different gym and nothing about how the two differ. */}
-        {stage === 'between' && (
-          <main className="hud-center">
-            <section className="hud-panel thanks">
-              <p className="eyebrow">Part 1 of 2 done</p>
-              <h1>Next: the same station at a different gym.</h1>
-              <p className="fine">Other people left the tips there. Look around as you did before.</p>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="button" className="btn btn-primary btn-xl" disabled={busy} onClick={() => void nextRound()}>
-                <span>{busy ? 'Starting…' : 'Go to the second gym'}</span>
-                {!busy && <IconArrow />}
-              </button>
-            </section>
-          </main>
-        )}
-
-        {stage === 'thanks' && (
-          <main className="hud-center">
-            <section className="hud-panel thanks">
-              <p className="eyebrow">All done</p>
-              <h1>Thank you. That helps a lot.</h1>
-              {guestName && (
-                <p className="guest-code">
-                  You were <strong>{guestName}</strong> today.
-                </p>
-              )}
-              {/* The debrief, in plain words: what was real and what was not. */}
-              <p className="fine">
-                Good to know: the starting tips and their counts were written for this study, the glasses were a picture on your phone, and
-                "later" was simulated. Please hand the phone back to the team.
-              </p>
-              <button type="button" className="btn btn-primary btn-xl" onClick={() => (buzz(), reset())}>
-                <span>Start over for the next person</span>
-                <IconArrow />
-              </button>
-            </section>
-          </main>
-        )}
+    <div className="app story">
+      <Camera key={cameraKey} enabled onStatus={onCameraStatus} />
+      <Glasses off={false} booting={booting} dim={false} cameraLive={cameraLive}>
+        <Scene
+          key={`${session.id}:${session.stage}`}
+          session={session}
+          gym={gym}
+          portrait={portrait}
+          camera={{ on: true, status: cameraStatus }}
+          onCameraRetry={retryCamera}
+          onFinish={leaveGym}
+          story={{
+            badge: `${goal.label} · ${visit.label}, ${visit.week.toLowerCase()}`,
+            finishLabel: session.stage === 1 ? 'Done, back to the app' : 'Done, answer someone',
+            finishTitle: 'Done with this visit?',
+            finishNote: session.stage === 1 ? 'You will log your workout in the app.' : 'Next you answer someone in your group.',
+          }}
+        />
+        {session.stage === 2 && !booting && <GroupWindow sessionId={session.id} groupLabel={goal.label} />}
       </Glasses>
+      {!booting && <QrTag group={session.goal_group} onAction={say} />}
+      {toast && (
+        <p className="story-toast" role="status">
+          {toast}
+        </p>
+      )}
     </div>
   );
 }

@@ -30,6 +30,7 @@
  * applied, so the demo starts in the same state no matter what day it is run.
  * The same data is bundled into the app as the offline fallback.
  */
+import { STORY_TIPS } from './story.js';
 import { tipHash } from './text.js';
 import type { BreadcrumbKind, Gym, Station } from './types.js';
 
@@ -382,5 +383,9 @@ export const FLAG_WARNING = 'Popular, but trainers suggest a soft bend at the to
 
 /** The warning for one flagged tip: its own if the seed gives one, otherwise the default. */
 export function flagWarningFor(breadcrumbId: string): string {
-  return SEED_BREADCRUMBS.find((b) => b.id === breadcrumbId)?.flag_warning ?? FLAG_WARNING;
+  return (
+    SEED_BREADCRUMBS.find((b) => b.id === breadcrumbId)?.flag_warning ??
+    STORY_TIPS.find((b) => b.id === breadcrumbId)?.flag_warning ??
+    FLAG_WARNING
+  );
 }

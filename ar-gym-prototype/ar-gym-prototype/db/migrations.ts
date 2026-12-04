@@ -18,6 +18,8 @@ export class OldSchemaError extends Error {
 
 /** The tables this app owns, children first, for "npm run db:reset". */
 export const APP_TABLES = [
+  'live_answers',
+  'live_questions',
   'saved_breadcrumbs',
   'admin_actions',
   'behavior_events',

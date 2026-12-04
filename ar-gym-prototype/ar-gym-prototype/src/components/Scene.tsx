@@ -64,9 +64,11 @@ interface Props {
   camera: { on: boolean; status: CameraStatus };
   onCameraRetry: () => void;
   onFinish: () => void;
+  /** The story flow: a chip under the station ("Stronger deadlift · Visit 1, week 1") and the way back to the app. */
+  story?: { badge: string; finishLabel: string; finishTitle: string; finishNote: string };
 }
 
-export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish }: Props) {
+export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish, story }: Props) {
   const { settings, clock, breadcrumbs, scriptedSkip } = gym;
   const myContributorId = session.contributor.id;
   const player = usePlayer();
@@ -499,6 +501,7 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
           <IconPin size={16} />
           <span>{gym.station.name}</span>
         </span>
+        {story && <span className="tag-chip tag-story">{story.badge}</span>}
         {later && (
           <span className="tag-chip tag-later">
             <IconClock size={16} />
@@ -550,7 +553,7 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
           </button>
           <button type="button" className="btn btn-glass finish-button" onClick={askToFinish}>
             <IconCheck size={18} />
-            <span>Finish</span>
+            <span>{story?.finishLabel ?? 'Finish'}</span>
           </button>
         </>
       )}
@@ -663,15 +666,15 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
       {confirming && (
         <div className="hud-dialog-wrap">
           <button type="button" className="hud-dialog-scrim" aria-hidden="true" tabIndex={-1} onClick={() => setConfirming(false)} />
-          <section className="hud-panel hud-dialog" role="dialog" aria-label="Finish here?">
-            <h2>Finish here?</h2>
-            <p className="fine">You will not come back to this view.</p>
+          <section className="hud-panel hud-dialog" role="dialog" aria-label={story?.finishTitle ?? 'Finish here?'}>
+            <h2>{story?.finishTitle ?? 'Finish here?'}</h2>
+            <p className="fine">{story?.finishNote ?? 'You will not come back to this view.'}</p>
             <div className="hud-dialog-actions">
               <button type="button" className="btn btn-quiet" onClick={() => (buzz(), setConfirming(false))}>
                 Keep looking
               </button>
               <button type="button" className="btn btn-primary" onClick={() => (buzz(20), onFinish())}>
-                <span>Yes, finish</span>
+                <span>{story ? story.finishLabel : 'Yes, finish'}</span>
                 <IconArrow size={18} />
               </button>
             </div>

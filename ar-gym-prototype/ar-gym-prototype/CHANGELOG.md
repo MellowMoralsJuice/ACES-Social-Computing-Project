@@ -1,5 +1,14 @@
 # Changelog
 
+## The story flow: goal groups, two visits, live questions, QR tags
+
+- **Story replaces the two-gym study** as the participant flow: welcome, join a goal group (stronger deadlift or half marathon), visit 1 in the glasses, log the workout in the app, visit 2 four weeks later, answer someone, done (or try the other group). `/?goal=deadlift` and `/?goal=half` preselect the group, one iPad per group. The `/app` companion page from the previous change is folded into this flow and removed.
+- **Tips per visit.** Two new stations (Deadlift platform, Treadmills) with general tips plus week 1 and week 5 tips (`breadcrumbs.stage`). A visit shows only the general tips and its own stage. Tips a participant adds belong to their current visit.
+- **Ask your goal group** (visit 2): `live_questions` / `live_answers` behind `/api/questions`. Same-goal participants see a question at once; the other group never does; it disappears when the asker finishes unless kept. Seeded questions keep the answer page from being empty.
+- **QR tags over people.** The glasses scan the camera with jsQR; a printed code (`/qr`) for a person in your goal group gets a floating tag. Admin QR codes now point at the story links.
+- **Glasses look.** The tips window is about a third of the lens with light cards and colored edges; a goal and visit chip sits under the station name.
+- **Checked:** 119 tests (3 new for goal groups, visits and questions), typecheck, lint and build pass. The whole story for both groups, the QR tag (with a fake camera showing a printed code), the other group not seeing it, and live questions between two sessions were run in headless Chrome at iPad size. Not checked on a physical iPad.
+
 ## Companion app and Save to app
 
 - **Companion app at `/app`.** For the time before and after a workout, on an iPad or a phone held normally: pick a goal (strength or endurance) and a starting point, choose someone who started where you did, find your spot on their trail, then use five tabs (Today, Saved, Stuck?, After, 8 weeks later). Team controls switch between a Day 1 and a Developed community and set the live helper's reply. See "The companion app" in the README.

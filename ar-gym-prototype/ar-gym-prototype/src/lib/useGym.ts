@@ -25,6 +25,7 @@ import type {
 } from '../../shared/types';
 import { ApiFailure, api } from './api';
 import { startRealtime } from './realtime';
+import { GOAL_GROUPS } from '../../shared/story';
 import { KEYS, loadJson, saveJson } from './storage';
 
 const POLL_FALLBACK_MS = 2000; // Realtime unavailable
@@ -45,6 +46,9 @@ function contentKey(stationCode: string): string {
 /** Bundled copy of one gym's seed, used only if this phone has never reached the server. */
 function bundledContent(stationCode: string): CachedContent {
   const now = Date.now();
+  // A goal station (the story flow) has no bundled copy: its tips depend on the visit, so wait for the server.
+  const goal = Object.values(GOAL_GROUPS).find((g) => g.station.code === stationCode);
+  if (goal) return { station: goal.station, saved_at: now, breadcrumbs: [] };
   const hour = 3_600_000;
   const gym = GYMS.find((g) => STATIONS[g].code === stationCode) ?? 'established';
   const station = STATIONS[gym];

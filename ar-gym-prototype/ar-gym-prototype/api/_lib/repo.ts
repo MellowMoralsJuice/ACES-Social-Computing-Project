@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import { cleanGoals, type GoalKey } from '../../shared/goals.js';
 import { rankScore, virtualNowMs, type DecayClock } from '../../shared/decay.js';
+import type { GoalGroup, Stage } from '../../shared/story.js';
 import type { Breadcrumb, BreadcrumbKind, Contributor, PinState, SessionInfo, Settings, VoteValue } from '../../shared/types.js';
 import type { Db, Row } from './db.js';
 import { HttpError } from './http.js';
@@ -51,6 +52,9 @@ export interface SessionRow {
   goals: GoalKey[];
   created_at: string;
   clock_skip_seconds: number;
+  /** The story flow: the goal group joined in the app, and which visit (stage) this is. */
+  goal_group: GoalGroup | null;
+  stage: Stage;
 }
 
 /** Look the participant up. Everything known about them comes from this row, never from the client. */
@@ -70,6 +74,8 @@ export async function requireSession(db: Db, sessionId: unknown): Promise<Sessio
     goals: cleanGoals(r.goals),
     created_at: iso(r.created_at),
     clock_skip_seconds: Number(r.clock_skip_seconds),
+    goal_group: (r.goal_group as GoalGroup | null) ?? null,
+    stage: Number(r.stage) === 2 ? 2 : 1,
   };
 }
 
@@ -143,13 +149,16 @@ export async function listBreadcrumbs(
   sessionId: string | null,
   kind: BreadcrumbKind,
   limit: number,
+  /** The story flow's visit: only general tips and tips for this stage. null = every tip. */
+  stage: number | null = null,
 ): Promise<Breadcrumb[]> {
   const rows = await db.query(
     `${BREADCRUMB_SELECT}
       where b.station_id = $1::uuid and b.kind = $3
+        and ($5::int is null or b.stage is null or b.stage = $5::int)
       order by b.rank_score desc
       limit $4`,
-    [stationId, sessionId, kind, limit],
+    [stationId, sessionId, kind, limit, stage],
   );
   return rows.map(mapBreadcrumb);
 }

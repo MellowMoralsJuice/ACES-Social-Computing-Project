@@ -30,7 +30,7 @@ Open http://localhost:5173. That is all: with no `.env.local`, the dev server st
 | What            | Where                               |
 | --------------- | ----------------------------------- |
 | Participant app | http://localhost:5173/              |
-| Companion app   | http://localhost:5173/app           |
+| Printable codes | http://localhost:5173/qr            |
 | Admin panel     | http://localhost:5173/admin         |
 | Results and CSV | http://localhost:5173/admin/results |
 
@@ -175,29 +175,27 @@ Votes and tips a participant adds stay in the gym they were made in. **Reset tim
 | ------------------------------------ | ------------------------------------------------------------------- |
 | `/`                                  | The full experience. No picker: it goes straight in.                |
 | `/?group=novice` or `/?group=expert` | The same experience, with the session silently tagged for analysis. |
-| `/?s=shoulder-press`                 | Station QR code                                                     |
 | `/?baseline=1`                       | Plain-text baseline (one static tip card)                           |
-| `/?order=ab` or `/?order=ba`         | The two-round study: both gyms back to back, in that order          |
-| `/?gym=a` or `/?gym=b`               | One gym by itself, for rehearsing (a = established, b = new)        |
-| `/app`                               | The companion app, for an iPad or a phone held normally (see below) |
+| `/?goal=deadlift` or `/?goal=half`   | The story with the goal group already picked (one iPad per group)   |
+| `/qr`                                | Printable codes for the people in the room                          |
 
-### The companion app (`/app`)
+### The story flow (Friday's test)
 
-The glasses are for the moment at the station. The companion app is for the goal over weeks, used before and after a workout. It has no camera and no glasses frame.
+The default link runs one story on one device, moving between the app and the glasses. One iPad per goal group works best (`/?goal=deadlift` and `/?goal=half`); a phone works too.
 
-1. **Goal.** First pull-up, stronger shoulders, or a half marathon, plus a starting point and how often. Progress is a weight, a distance or a first rep, not a body.
-2. **Trail.** People who started where you did, sorted by starting point. Pick one to follow, then tap the stop on their trail that sounds like you now: that is where your thread starts. You can move it later.
-3. **Tabs.** _Today_: your next stop, a reroute when the machine is taken, a trail-mate in the gym. _Saved_: tips saved from the glasses, found by typing the guest name ("Guest 4", or just "4"). _Stuck?_: what others asked at the hard part, Me too, and live help. _After_: aftercare from your trail and a note to log today. _8 weeks later_: you finished, so you answer someone who is stuck now.
+1. **Welcome**, a short how-it-works, then **join a goal group**: _Stronger deadlift_ or _Run a half marathon_, plus where you are starting.
+2. **Before visit 1** (app): what to know going in, what to do in the glasses, and the group dashboard (people, progress, how they branched).
+3. **Visit 1, week 1** (glasses): the goal's station (_Deadlift platform_ or _Treadmills_) shows the general tips plus the week 1 tips only. Participants mark the tips that actually helped (_Helped me_) and can _Save to app_. The tips window takes about a third of the lens and uses the app's light look.
+4. **People in the room**: a teammate wears a printed code from `/qr`. The glasses read the camera picture; if the code's person shares the participant's goal, a tag floats over them ("Same goal as you", progress, Wave / Ask). The other group sees nothing.
+5. **After** (app): aftercare from the group, saved tips, and a journal: what you did (weight or distance), how you feel, a note. Logged as `journal_logged` events. Then _fast-forward 4 weeks_.
+6. **Visit 2, week 5** (glasses): the week 5 tips, plus _Ask your goal group_. A question is seen right away by everyone in the gym with the same goal, never by the other group, with answers appearing under it. It disappears when the asker finishes, unless they tick _Keep it_.
+7. **Answer someone** (app): pick a question from your group and answer it. Then _Done_, with an option to run the other group's story too.
 
-**Saving from the glasses.** Every tip card on the glasses has _Save to app_. Saves are stored on the server (`saved_breadcrumbs`, migration `004_saved.sql`; run `npm run db:setup` once on an existing database) and logged as `breadcrumb_saved` / `breadcrumb_unsaved` events. The app finds them through the guest name, across both rounds of an order link.
+Content lives in `shared/story.ts` (stations, tips per visit, seeded questions, QR people) and `src/story/content.ts` (dashboard, reminders, aftercare). Data: `sessions.goal_group` and `sessions.stage`, `breadcrumbs.stage`, `live_questions` and `live_answers` (migration `005_story.sql`; run `npm run db:setup` once on an existing database). Events: `stage_changed`, `question_asked`, `question_saved`, `question_answered`, `qr_person_seen`, `journal_logged`.
 
-**Team controls** (gear button): switch the community between _Day 1_ (just launched, almost nobody on each trail) and _Developed_ (week 6), type the live helper's reply, see counts, start a new participant, and clear what participants added. Me too taps, questions, answers and progress notes are kept on that device, so on a shared iPad each participant's answer is waiting at the hard part for the next one.
+The two-gym study (`/?order=ab`, `/?gym=a`) is no longer linked from the participant flow; its gym A and gym B content is still in the database and the results view.
 
-The trails, people and questions are in `src/companion/trails.ts`, written for the study like the glasses' seed. Several names match the glasses' seeded authors on purpose.
-
-`group` can be any short word (lowercase letters, digits, `-`, `_`, up to 24 characters). The participant never sees it and it changes nothing they can do; it shows up in the admin panel, the results view and the CSV.
-
-A phone picks up where it left off after a refresh, but only if the link still matches and the session started in the last 2 hours. Opening a different link on the same phone, for example switching it from the full version to the baseline, always starts clean.
+**Save to app.** Every tip card has _Save to app_. Saves are stored in `saved_breadcrumbs` (migration `004_saved.sql`) and shown on the _After_ screen.
 
 ### QR codes that stay the same
 

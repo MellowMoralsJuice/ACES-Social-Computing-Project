@@ -13,6 +13,7 @@ import helped from '../api/helped';
 import sessions from '../api/sessions';
 import state from '../api/state';
 import stations from '../api/stations';
+import questions from '../api/questions';
 import saved from '../api/saved';
 import votes from '../api/votes';
 import { verifyToken } from '../api/_lib/auth';
@@ -22,6 +23,7 @@ import { applySeed } from '../api/_lib/seed';
 import { DAY_SECONDS, DECAY, SCRIPTED_SKIP_SECONDS, freshnessAt, freshnessState, virtualNowMs } from '../shared/decay';
 import { DEV_SCRIPT, JESS_SCRIPT, MAYA_SCRIPT, NEW_GYM_STATION, SEED_BREADCRUMBS, STATION, seedFor } from '../shared/seed';
 import type { AdminOverview, Breadcrumb, BreadcrumbsResponse, ResultsResponse, SessionInfo, StateResponse } from '../shared/types';
+import { STORY_TIPS } from '../shared/story';
 import { startLocalDb } from '../scripts/local-db';
 import { call } from './helpers';
 
@@ -301,7 +303,8 @@ describe('two gyms: the same station with different tips', () => {
     expect(line[header.indexOf('participant_id')]).toBe(first.participant_id);
     const overview = (await call<AdminOverview>(adminActions, { token })).json;
     expect(overview.sessions.find((x) => x.id === second.id)).toMatchObject({ gym: 'new', round: 2 });
-    expect(overview.breadcrumbs.filter((b) => b.contributor.is_seeded)).toHaveLength(20);
+    // Both gyms' ten tips each, plus the story flow's goal stations.
+    expect(overview.breadcrumbs.filter((b) => b.contributor.is_seeded)).toHaveLength(20 + STORY_TIPS.length);
   });
 });
 
@@ -1049,6 +1052,75 @@ describe('saving tips to the companion app', () => {
   it('says so when no one has that guest name', async () => {
     const res = await call(saved, { url: '/api/saved?guest=Guest%2099999' });
     expect(res.status).toBe(404);
+  });
+});
+
+describe('story flow: goal groups, visits and questions', () => {
+  const story = async (goal_group: 'deadlift' | 'half') => {
+    const res = await call<SessionInfo>(sessions, { method: 'POST', body: { goal_group } });
+    expect(res.status).toBe(200);
+    return res.json;
+  };
+  const tipsAt = async (code: string, sessionId: string) =>
+    (await call<BreadcrumbsResponse>(breadcrumbs, { url: `/api/breadcrumbs?station=${code}&session_id=${sessionId}` })).json.breadcrumbs;
+  const qs = async (sessionId: string) =>
+    (
+      await call<{ questions: { id: string; body: string; mine: boolean; answers: { body: string }[] }[] }>(questions, {
+        url: `/api/questions?session_id=${sessionId}`,
+      })
+    ).json.questions;
+
+  it('shows general tips plus the tips for the current visit only', async () => {
+    const s = await story('deadlift');
+    expect(s.goal_group).toBe('deadlift');
+    expect(s.stage).toBe(1);
+    const stageOf = (id: string) => STORY_TIPS.find((t) => t.id === id)?.stage;
+    const visit1 = await tipsAt('deadlift', s.id);
+    expect(visit1.length).toBeGreaterThan(0);
+    expect(visit1.every((b) => stageOf(b.id) !== 2)).toBe(true);
+    await call(sessions, { method: 'POST', body: { session_id: s.id, stage: 2 } });
+    const visit2 = await tipsAt('deadlift', s.id);
+    expect(visit2.every((b) => stageOf(b.id) !== 1)).toBe(true);
+    expect(visit2.some((b) => stageOf(b.id) === 2)).toBe(true);
+  });
+
+  it('a question reaches the same goal group right away, never the other group, and leaves when the asker finishes', async () => {
+    const asker = await story('half');
+    const sameGoal = await story('half');
+    const otherGoal = await story('deadlift');
+    const asked = await call(questions, {
+      method: 'POST',
+      body: { session_id: asker.id, action: 'ask', body: 'Do I stretch before or after?' },
+    });
+    expect(asked.status).toBe(200);
+    expect((await qs(sameGoal.id)).some((q) => q.body === 'Do I stretch before or after?')).toBe(true);
+    expect((await qs(otherGoal.id)).some((q) => q.body === 'Do I stretch before or after?')).toBe(false);
+
+    const mine = (await qs(asker.id)).find((q) => q.mine)!;
+    await call(questions, {
+      method: 'POST',
+      body: { session_id: sameGoal.id, action: 'answer', question_id: mine.id, body: 'After, when you are warm.' },
+    });
+    expect((await qs(asker.id)).find((q) => q.id === mine.id)!.answers.map((a) => a.body)).toEqual(['After, when you are warm.']);
+
+    await call(sessions, { method: 'POST', body: { session_id: asker.id, finished: true } });
+    expect((await qs(sameGoal.id)).some((q) => q.id === mine.id)).toBe(false);
+  });
+
+  it('a saved question stays after the asker leaves; other groups cannot answer it', async () => {
+    const asker = await story('deadlift');
+    await call(questions, { method: 'POST', body: { session_id: asker.id, action: 'ask', body: 'Straps or no straps at first?' } });
+    const mine = (await qs(asker.id)).find((q) => q.mine)!;
+    await call(questions, { method: 'POST', body: { session_id: asker.id, action: 'save', question_id: mine.id, saved: true } });
+    await call(sessions, { method: 'POST', body: { session_id: asker.id, finished: true } });
+    const later = await story('deadlift');
+    expect((await qs(later.id)).some((q) => q.id === mine.id)).toBe(true);
+    const runner = await story('half');
+    const refused = await call(questions, {
+      method: 'POST',
+      body: { session_id: runner.id, action: 'answer', question_id: mine.id, body: 'No straps.' },
+    });
+    expect(refused.status).toBe(404);
   });
 });
 

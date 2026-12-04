@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { applyInteraction, freshnessAt } from '../shared/decay.js';
 import { AUDIO_MAX_SECONDS, TAG_KEYS, TIP_MAX_LENGTH, TIP_MIN_LENGTH, cleanTipText, tipHash } from '../shared/text.js';
 import type { Breadcrumb, BreadcrumbKind, BreadcrumbsResponse, CreateBreadcrumbResponse } from '../shared/types.js';
+import { groupOfStation } from '../shared/story.js';
 import { readClip, storeClip } from './_lib/audio.js';
 import { getDb } from './_lib/db.js';
 import { HttpError, rateLimit, route } from './_lib/http.js';
@@ -73,6 +74,15 @@ export default route(
       const station = await getStationByCode(db, Code.parse(ctx.query.get('station') ?? ''));
       const rawSession = ctx.query.get('session_id');
       const sessionId = rawSession ? uuid.parse(rawSession) : null;
+      // At a goal station (the story flow), a visit only shows general tips and tips for its stage.
+      const goalStation = groupOfStation(station.code) !== null;
+      const stage =
+        goalStation && sessionId
+          ? await requireSession(db, sessionId).then(
+              (s) => s.stage,
+              () => null,
+            )
+          : null;
       const limit = z.coerce
         .number()
         .int()
@@ -84,7 +94,7 @@ export default route(
 
       const breadcrumbs: Breadcrumb[] = [];
       for (const kind of kinds) {
-        breadcrumbs.push(...(await listBreadcrumbs(db, station.id, sessionId, kind, limit)));
+        breadcrumbs.push(...(await listBreadcrumbs(db, station.id, sessionId, kind, limit, stage)));
       }
       const settings = await getSettings(db);
       const response: BreadcrumbsResponse = { breadcrumbs, content_rev: settings.content_rev };
@@ -177,11 +187,24 @@ export default route(
         const seconds = clip && input.audio ? Math.min(AUDIO_MAX_SECONDS, Math.round(input.audio.seconds * 10) / 10) : null;
         const rows = await tx.query(
           `insert into breadcrumbs (id, station_id, kind, body, contributor_id, base_freshness,
-             last_interaction_at, created_at, rank_score, tags, text_hash, audio_url, audio_seconds)
+             last_interaction_at, created_at, rank_score, tags, text_hash, audio_url, audio_seconds, stage)
          values ($8::uuid, $1::uuid, $2, $3, $4::uuid, 100, ($5::text)::timestamptz, ($5::text)::timestamptz, 100,
-             array(select jsonb_array_elements_text(($6::text)::jsonb)), $7, $9, $10)
+             array(select jsonb_array_elements_text(($6::text)::jsonb)), $7, $9, $10, $11)
          returning id`,
-          [station.id, input.kind, body, contributorId, createdAt, JSON.stringify(tags), hash, newId, audioUrl, seconds],
+          [
+            station.id,
+            input.kind,
+            body,
+            contributorId,
+            createdAt,
+            JSON.stringify(tags),
+            hash,
+            newId,
+            audioUrl,
+            seconds,
+            // A tip left during a story visit belongs to that stage of the goal.
+            groupOfStation(station.code) ? session.stage : null,
+          ],
         );
         const id = String(rows[0].id);
         await logEvent(tx, session.id, 'breadcrumb_added', id, { kind: input.kind, shape, merged: false });
