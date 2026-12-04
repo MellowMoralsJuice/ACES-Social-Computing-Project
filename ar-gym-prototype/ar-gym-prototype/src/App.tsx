@@ -306,7 +306,7 @@ export function App() {
             finishNote: session.stage === 1 ? 'You will log your workout in the app.' : 'Next you answer someone in your group.',
           }}
         />
-        {session.stage === 2 && !booting && <GroupWindow sessionId={session.id} groupLabel={goal.label} />}
+        {!booting && <GroupWindow sessionId={session.id} groupLabel={goal.label} />}
       </Glasses>
       {!booting && <QrTag group={session.goal_group} stage={session.stage} onAction={say} />}
       {toast && (

@@ -904,7 +904,7 @@ html.is-companion body {
     min-width: 300px;
     border-radius: 18px;
   }
-  .app.story.visit-2 .sheet {
+  .app.story .sheet {
     height: calc(57% - 36px);
   }
   .app.story .group-window {

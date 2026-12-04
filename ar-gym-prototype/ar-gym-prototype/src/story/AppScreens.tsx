@@ -218,11 +218,11 @@ export function Before({ session, onGo }: { session: SessionInfo; onGo: () => vo
                 trail, and where they went next.
               </li>
               <li>Look around the room for someone wearing a code.</li>
-              {stage === 2 && (
-                <li>
-                  Use <b>Ask your goal group</b> to post a question. Only people with your goal see it.
-                </li>
-              )}
+              <li>
+                {stage === 2 ? 'This time, use ' : 'Under the tips, '}
+                <b>Ask your goal group</b> {stage === 2 ? 'to post a question.' : 'shows what people with your goal are asking.'} Only
+                people with your goal see it.
+              </li>
             </ul>
             <button type="button" className="cp-btn pri big" onClick={() => (buzz(20), onGo())}>
               Put on the glasses

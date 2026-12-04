@@ -55,7 +55,7 @@ export function GroupWindow({ sessionId, groupLabel }: { sessionId: string; grou
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const mine = (questions ?? []).filter((q) => q.mine);
-  const others = (questions ?? []).filter((q) => !q.mine && !q.seeded);
+  const others = (questions ?? []).filter((q) => !q.mine);
 
   const ask = async () => {
     const body = draft.trim();
@@ -143,7 +143,7 @@ export function GroupWindow({ sessionId, groupLabel }: { sessionId: string; grou
           </article>
         ))}
 
-        {others.length > 0 && <p className="group-sub">Asked in the gym right now</p>}
+        {others.length > 0 && <p className="group-sub">Asked by your group</p>}
         {others.map((q) => (
           <article key={q.id} className="group-q">
             <p className="group-who">{q.author}</p>
