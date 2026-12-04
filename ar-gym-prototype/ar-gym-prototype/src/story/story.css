@@ -1518,3 +1518,18 @@ html.is-companion body {
 .cp .cp-howto {
   margin-top: 0;
 }
+
+/* Some Windows laptops with Chrome or Edge draw the blurred, sliding panel as a thin strip (the blur over
+   the live camera is not repainted). The tips window is nearly opaque anyway, so drop the blur and the
+   slide-in there: it simply appears. */
+.app.story .sheet {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: #f3f1ec;
+  animation: none;
+  will-change: auto;
+  opacity: 1;
+}
+.app.story .sheet-scrim {
+  background: transparent;
+}
