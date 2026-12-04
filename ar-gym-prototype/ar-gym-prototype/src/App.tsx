@@ -64,6 +64,8 @@ function readParams() {
     group: /^[a-z0-9_-]{1,24}$/.test(group) ? group : null,
     baseline: params.get('baseline') === '1',
     goal: goal === 'deadlift' || goal === 'half' ? (goal as GoalGroup) : null,
+    /** ?solid=1: plain opaque windows in the glasses, for laptops that draw the frosted glass badly. */
+    solid: params.get('solid') === '1',
   };
 }
 
@@ -288,7 +290,7 @@ export function App() {
   const visit = STAGES[session.stage];
   const cameraLive = cameraStatus === 'live';
   return (
-    <div className={`app story visit-${session.stage}`}>
+    <div className={`app story visit-${session.stage}${params.solid ? ' solid' : ''}`}>
       <Camera key={cameraKey} enabled onStatus={onCameraStatus} />
       <Glasses off={false} booting={booting} dim={false} cameraLive={cameraLive}>
         <Scene
