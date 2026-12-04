@@ -1533,3 +1533,137 @@ html.is-companion body {
 .app.story .sheet-scrim {
   background: transparent;
 }
+
+/* ---- Glasses: one palette (ink, paper, one red accent) and the app's buttons ---------------- */
+.app.story .sheet {
+  --accent: #17181a;
+  --accent-ink: #ffffff;
+  --accent-soft: #ece9e1;
+  --crust: #17181a;
+  --crust-fading: #888780;
+  --crust-stale: #b4b2a9;
+}
+.app.story .sheet .crumb {
+  border-left-color: #17181a;
+}
+.app.story .sheet .crumb-fading {
+  border-left-color: #b4b2a9;
+}
+.app.story .sheet .pill-verified,
+.app.story .sheet .pill-loaf,
+.app.story .sheet .pill-new,
+.app.story .sheet .pill-mine {
+  background: #ece9e1;
+  color: #17181a;
+}
+.app.story .sheet .tab-count {
+  background: #ece9e1;
+  color: #17181a;
+}
+.app.story .sheet .tab.is-on .tab-count {
+  background: #fff;
+  color: #17181a;
+}
+/* The warning on a disputed tip: dark text on white, a red edge, readable at a glance. */
+.app.story .sheet .crumb-warning {
+  background: #fff;
+  color: #17181a;
+  border: 1.5px solid #dcd8cf;
+  border-left: 4px solid #e2452f;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: 8px 10px;
+}
+.app.story .sheet .crumb-warning .icon {
+  color: #e2452f;
+}
+
+.group-window,
+.group-pill,
+.qr-tag,
+.qr-part,
+.holo-card {
+  border-color: #17181a;
+}
+.qr-part::after,
+.qr-tag::after {
+  border-color: #17181a;
+}
+.qr-tag-kicker {
+  color: #5d5f63;
+}
+.group-q,
+.qr-note {
+  background: #f3f1ec;
+  border-left-color: #b4b2a9;
+}
+.group-q.is-mine {
+  background: #f3f1ec;
+  border-left-color: #17181a;
+}
+.qr-note button.is-on {
+  background: #17181a;
+  border-color: #17181a;
+}
+.qr-holo-button {
+  border-color: #17181a;
+  background: #fff;
+  color: #17181a;
+}
+.qr-holo-button small {
+  color: #5d5f63;
+}
+
+/* The Add and Ask now buttons match the app: square, condensed caps, red face over an offset frame. */
+.app.story .btn-add,
+.group-send {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+  font-family: 'Barlow Condensed', Barlow, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0 20px;
+  min-height: 46px;
+  margin: 4px 10px 10px 0;
+}
+.app.story .btn-add::before,
+.group-send::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #e2452f;
+  transition: transform 0.12s ease;
+}
+.app.story .btn-add::after,
+.group-send::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  transform: translate(6px, 6px);
+  border: 2px solid #17181a;
+  background: #fff;
+}
+.app.story .btn-add:active::before,
+.group-send:active::before {
+  transform: translate(6px, 6px);
+}
+.app.story .btn-add .icon {
+  color: #fff;
+}
+.group-window,
+.group-pill,
+.qr-tag,
+.holo-card {
+  background: #fff;
+}
