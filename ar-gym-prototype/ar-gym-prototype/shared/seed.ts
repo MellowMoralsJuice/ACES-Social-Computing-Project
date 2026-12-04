@@ -30,6 +30,7 @@
  * applied, so the demo starts in the same state no matter what day it is run.
  * The same data is bundled into the app as the offline fallback.
  */
+import { goalTags } from './goals.js';
 import { tipHash } from './text.js';
 import type { BreadcrumbKind, Gym, Station } from './types.js';
 
@@ -129,6 +130,7 @@ export interface SeedBreadcrumb {
   audio_url: string | null;
   audio_seconds: number | null;
   contributor_id: string;
+  /** Filter chips (shared/text.ts) plus the goals this tip helps with, written `goal:<key>` (shared/goals.ts). */
   tags: string[];
   is_verified: boolean;
   is_flagged: boolean;
@@ -154,7 +156,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[0].id,
-    tags: ['for-beginners', 'fixing-my-wrist'],
+    tags: ['for-beginners', 'fixing-my-wrist', ...goalTags(['build_muscle', 'get_stronger', 'learn_the_gym'])],
     is_verified: true,
     is_flagged: false,
     useful_count: 14,
@@ -172,7 +174,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[3].id,
-    tags: ['for-beginners'],
+    tags: ['for-beginners', ...goalTags(['build_muscle', 'lose_weight', 'endurance', 'learn_the_gym'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 3,
@@ -190,7 +192,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[5].id,
-    tags: [],
+    tags: [...goalTags(['mobility', 'learn_the_gym'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 0,
@@ -208,7 +210,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[4].id,
-    tags: [],
+    tags: [...goalTags(['build_muscle', 'get_stronger'])],
     is_verified: false,
     is_flagged: true,
     useful_count: 11,
@@ -226,7 +228,11 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: '/audio/maya.mp3',
     audio_seconds: 20,
     contributor_id: SEED_CONTRIBUTORS[1].id,
-    tags: ['for-beginners', 'fixing-my-wrist'],
+    tags: [
+      'for-beginners',
+      'fixing-my-wrist',
+      ...goalTags(['build_muscle', 'get_stronger', 'lose_weight', 'endurance', 'mobility', 'learn_the_gym']),
+    ],
     is_verified: true,
     is_flagged: false,
     useful_count: 9,
@@ -244,7 +250,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: '/audio/dev.mp3',
     audio_seconds: 15,
     contributor_id: SEED_CONTRIBUTORS[2].id,
-    tags: [],
+    tags: [...goalTags(['get_stronger', 'lose_weight', 'endurance'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 0,
@@ -262,7 +268,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[6].id,
-    tags: ['for-beginners'],
+    tags: ['for-beginners', ...goalTags(['get_stronger', 'learn_the_gym'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 6,
@@ -280,7 +286,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[7].id,
-    tags: [],
+    tags: [...goalTags(['build_muscle', 'mobility'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 4,
@@ -298,7 +304,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[8].id,
-    tags: ['for-beginners'],
+    tags: ['for-beginners', ...goalTags(['lose_weight', 'mobility', 'learn_the_gym'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 2,
@@ -316,7 +322,7 @@ const ESTABLISHED_TIPS: Array<Omit<SeedBreadcrumb, 'gym'>> = [
     audio_url: null,
     audio_seconds: null,
     contributor_id: SEED_CONTRIBUTORS[9].id,
-    tags: ['fixing-my-wrist'],
+    tags: ['fixing-my-wrist', ...goalTags(['get_stronger', 'endurance', 'mobility'])],
     is_verified: false,
     is_flagged: false,
     useful_count: 1,

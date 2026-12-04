@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeBehavior } from '../shared/behavior';
 import type { DecayClock } from '../shared/decay';
-import { GOALS, GOAL_KEYS, GOAL_LABELS, cleanGoals } from '../shared/goals';
+import { GOALS, GOAL_KEYS, GOAL_LABELS, cleanGoals, goalTag, goalTags, goalsOfTags } from '../shared/goals';
 import {
   AUDIO_MAX_BYTES,
   AUDIO_MAX_SECONDS,
   AUDIO_MIME_TYPES,
   STARTER_PHRASES,
   TAGS,
+  TAG_KEYS,
   THANKS_MAX_LENGTH,
   THANKS_STARTERS,
   TIP_MAX_LENGTH,
@@ -15,6 +16,7 @@ import {
   normalizeTip,
   tipHash,
 } from '../shared/text';
+import { SEED_BREADCRUMBS, seedFor } from '../shared/seed';
 import { cleanMime, looksLike, readClip } from '../api/_lib/audio';
 import type { Breadcrumb, BreadcrumbKind } from '../shared/types';
 import { TOP_COUNT, clockLabel, liveCount, tabList } from '../src/lib/crumbs';
@@ -175,6 +177,10 @@ describe('crowd control: top 3 per tab, See more, filters, new tips on top, fade
       crumb('text', { body: 'c' }),
     ];
     expect(tabList(crumbs, clock, 'text', 'fixing-my-wrist', null).top.map((v) => v.crumb.body)).toEqual(['b']);
+    // "For you": a list of tags, of which a tip needs only one. The participant's own tips always stay in.
+    expect(tabList(crumbs, clock, 'text', ['fixing-my-wrist', 'goal:mobility'], null).top.map((v) => v.crumb.body)).toEqual(['b']);
+    expect(tabList(crumbs, clock, 'text', ['goal:mobility'], null).total).toBe(0);
+    expect(tabList(crumbs, clock, 'text', ['goal:mobility'], null, crumbs[0].contributor_id).total).toBeGreaterThan(0);
     expect(tabList(crumbs, clock, 'text', null, crumbs[2].id).top[0].crumb.body).toBe('c');
   });
 
@@ -209,6 +215,26 @@ describe('onboarding goals', () => {
     expect(new Set(GOALS.map((g) => g.label)).size).toBe(GOALS.length);
     expect(GOAL_LABELS.build_muscle).toBe('Build muscle');
     for (const key of GOAL_KEYS) expect(key).toMatch(/^[a-z_]{1,24}$/);
+  });
+
+  it('every goal has tips in both gyms: at least two text and one audio, the same in each', () => {
+    for (const gym of ['established', 'new'] as const) {
+      for (const key of GOAL_KEYS) {
+        const tips = seedFor(gym).filter((b) => b.tags.includes(goalTag(key)));
+        expect(tips.filter((b) => b.kind === 'text').length, `${gym} ${key} text`).toBeGreaterThanOrEqual(2);
+        expect(tips.filter((b) => b.kind === 'audio').length, `${gym} ${key} audio`).toBeGreaterThanOrEqual(1);
+      }
+    }
+    // Every seeded tip helps with at least one goal, so nothing is unreachable from "For you".
+    for (const b of SEED_BREADCRUMBS) expect(goalsOfTags(b.tags).length, b.nickname).toBeGreaterThan(0);
+    const counts = (gym: 'established' | 'new') => GOAL_KEYS.map((key) => seedFor(gym).filter((b) => b.tags.includes(goalTag(key))).length);
+    expect(counts('new')).toEqual(counts('established'));
+  });
+
+  it('goal tags are kept apart from the visible filter chips', () => {
+    expect(goalTags(['build_muscle', 'mobility'])).toEqual(['goal:build_muscle', 'goal:mobility']);
+    expect(goalsOfTags(['for-beginners', 'goal:mobility', 'goal:nonsense'])).toEqual(['mobility']);
+    for (const key of GOAL_KEYS) expect(TAG_KEYS).not.toContain(goalTag(key));
   });
 
   it('cleans a list: known goals only, no repeats, in the listed order', () => {

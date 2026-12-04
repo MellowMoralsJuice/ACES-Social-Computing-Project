@@ -1,12 +1,15 @@
 /**
- * Participant app: welcome -> (camera permission) -> goals -> the glasses view -> thank you.
+ * Participant app: the app screens (hello -> goals -> ready) -> the glasses view -> thank you.
  *
- * Everything a participant sees sits inside the glasses (see Glasses.tsx): the
- * welcome, the goals onboarding, the main view, adding a breadcrumb and the thank-you.
+ * It is one system with two looks. It starts as a phone app (Intro.tsx): light, warm, upright.
+ * The last button there, "Put on the glasses", asks for the camera and turns the phone into
+ * the glasses (Glasses.tsx), which hold the main view, adding a breadcrumb and the thank-you.
+ * Turned sideways the phone looks like a pair of smart glasses; upright it is a plain
+ * full-screen camera with the same controls. The goals picked in the app screens decide
+ * which tips the glasses show first.
+ *
  * There is no questionnaire in the app: the team runs its own form afterwards, and the
  * thank-you screen shows the participant's made-up name so the two can be matched.
- * Turned sideways the phone looks like a pair of smart glasses; upright it is a
- * plain full-screen camera with the same controls.
  *
  * There are no accounts and no roles. Starting creates an anonymous session on
  * the server, which also hands out a friendly made-up name ("Guest 4"). Its id
@@ -22,7 +25,7 @@
  *   /?gym=a     /?gym=b     one gym by itself (a = established, b = new), for rehearsing
  *
  * The two-round study: the station exists in two versions ("gyms") that differ only in
- * what the tips say. An order link runs welcome -> goals -> gym 1 -> a short handover
+ * what the tips say. An order link runs the app screens -> gym 1 -> a short handover
  * screen -> gym 2 -> thank you. Each round is its own session on the server; the second
  * carries the first one's participant id and goals, so the two can be paired and the
  * goals are asked once.
@@ -36,7 +39,7 @@ import { Baseline } from './components/Baseline';
 import { Camera, type CameraStatus } from './components/Camera';
 import { Glasses } from './components/Glasses';
 import { IconArrow } from './components/Icons';
-import { Onboarding } from './components/Onboarding';
+import { Intro } from './components/Intro';
 import { Scene } from './components/Scene';
 import { ApiFailure, api } from './lib/api';
 import { useIsPortrait, useWakeLock } from './lib/device';
@@ -45,8 +48,8 @@ import { KEYS, loadJson, removeKey, saveJson } from './lib/storage';
 import { flush, setTrackerSession, track } from './lib/tracker';
 import { useGym } from './lib/useGym';
 
-/** 'goals' is the onboarding question; 'between' is the handover screen after the first gym in a two-round link. */
-type Stage = 'welcome' | 'goals' | 'scene' | 'between' | 'thanks';
+/** 'welcome' is the app screens (Intro); 'between' is the handover screen after the first gym in a two-round link. */
+type Stage = 'welcome' | 'scene' | 'between' | 'thanks';
 
 /** A saved session is resumed after a refresh only if it started within this window. */
 const RESUME_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -157,18 +160,23 @@ export function App() {
     if (gym.sessionLost || gym.settings.session_epoch !== epochAtStart.current) reset();
   }, [gym.synced, gym.sessionLost, gym.settings.session_epoch, session, reset]);
 
-  /** "Put on the glasses": start the session, ask for the camera, play the power-on. */
-  const start = async () => {
+  /** "Put on the glasses": start the session with the picked goals, ask for the camera, play the power-on. */
+  const start = async (goals: GoalKey[]) => {
     if (busy) return;
     buzz(20);
     setBusy(true);
     setError(null);
     try {
-      const created = await api.post<SessionInfo>('/api/sessions', { group: params.group, baseline: params.baseline, gym: params.plan[0] });
+      const created = await api.post<SessionInfo>('/api/sessions', {
+        group: params.group,
+        baseline: params.baseline,
+        gym: params.plan[0],
+        goals,
+      });
       epochAtStart.current = gym.synced ? gym.settings.session_epoch : null;
       setTrackerSession(created.id);
       setSession(created);
-      setStage('goals');
+      setStage('scene');
       // The baseline is a plain card: it never asks for the camera and has no glasses to put on.
       if (!created.baseline_mode) {
         setCameraOn(true); // this is what makes the phone ask for permission
@@ -198,22 +206,6 @@ export function App() {
   useEffect(() => {
     if (session) track('orientation_changed', { orientation: portrait ? 'portrait' : 'landscape' });
   }, [portrait, session]);
-
-  /** The onboarding answer (none = skipped). It is saved on the session before the station opens. */
-  const saveGoals = async (goals: GoalKey[]) => {
-    if (busy || !session) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const saved = await api.post<{ goals: GoalKey[] }>('/api/sessions', { session_id: session.id, goals });
-      setSession({ ...session, goals: saved.goals });
-      setStage('scene');
-    } catch (failure) {
-      setError(failure instanceof ApiFailure ? failure.message : 'Could not save that. Check the wifi, then try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   /** Finish: mark the session complete. In a two-round link the first gym leads to the second, not to the thank-you. */
   const finish = useCallback(() => {
@@ -250,36 +242,26 @@ export function App() {
   };
 
   const baseline = session ? session.baseline_mode : params.baseline;
-  // The camera stays on behind the goals and the thank-you (dimmed), so the glasses never "come off".
+  // The camera stays on behind the handover and the thank-you (dimmed), so the glasses never "come off".
   const guestName = session?.contributor.display_name ?? null;
   const showCamera = cameraOn && !baseline && stage !== 'welcome';
   const cameraLive = showCamera && cameraStatus === 'live';
   // Nobody touches the phone while reading or listening to a tip, so keep the screen from dimming or locking.
   useWakeLock(stage === 'scene');
 
+  // ---- The app screens: the same for everyone, before the glasses (or the baseline card) ----
+  if (stage === 'welcome') {
+    return (
+      <div className="app app-intro">
+        <Intro baseline={baseline} busy={busy} error={error} onStart={(goals) => void start(goals)} />
+      </div>
+    );
+  }
+
   // ---- The plain-text baseline: no glasses, no camera ---------------------------------------
   if (baseline) {
     return (
       <div className="app app-plain">
-        {stage === 'welcome' && (
-          <main className="screen">
-            <section className="panel plain-card">
-              <p className="eyebrow">Gym tips</p>
-              <h1>A few tips for one gym station.</h1>
-              <p className="fine">One quick question first, then read them and try the movement.</p>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="button" className="btn btn-primary btn-xl btn-wide" disabled={busy} onClick={() => void start()}>
-                <span>{busy ? 'Starting…' : 'Start'}</span>
-                <IconArrow />
-              </button>
-            </section>
-          </main>
-        )}
-        {stage === 'goals' && session && <Onboarding plain busy={busy} error={error} onDone={(goals) => void saveGoals(goals)} />}
         {stage === 'scene' && session && <Baseline station={gym.station} breadcrumbs={gym.breadcrumbs} onFinish={finish} />}
         {stage === 'thanks' && (
           <main className="screen">
@@ -308,37 +290,7 @@ export function App() {
     <div className="app">
       <Camera key={cameraKey} enabled={showCamera} onStatus={onCameraStatus} />
 
-      <Glasses
-        off={stage === 'welcome'}
-        booting={booting}
-        dim={stage === 'goals' || stage === 'between' || stage === 'thanks'}
-        cameraLive={cameraLive}
-      >
-        {stage === 'welcome' && (
-          <main className="hud-center">
-            <section className="welcome">
-              <p className="eyebrow">Gym Glasses</p>
-              <h1>For today, this phone is a pair of smart glasses.</h1>
-              {/* The one-line explanation comes before the phone's own permission prompt. */}
-              <p className="fine">
-                Your phone will ask to use its camera so you can see the room through them. Nothing is recorded or saved.
-              </p>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="button" className="btn btn-primary btn-xl" disabled={busy} onClick={() => void start()}>
-                <span>{busy ? 'Starting…' : 'Put on the glasses'}</span>
-                {!busy && <IconArrow />}
-              </button>
-            </section>
-          </main>
-        )}
-
-        {/* Shown once the power-on has played, so the question arrives in a lit lens. */}
-        {stage === 'goals' && session && !booting && <Onboarding busy={busy} error={error} onDone={(goals) => void saveGoals(goals)} />}
-
+      <Glasses booting={booting} dim={stage === 'between' || stage === 'thanks'} cameraLive={cameraLive}>
         {stage === 'scene' && session && (
           <Scene
             key={session.id}

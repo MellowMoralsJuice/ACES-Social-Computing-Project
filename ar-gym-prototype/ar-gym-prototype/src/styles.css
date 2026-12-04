@@ -3,45 +3,57 @@
  *
  * Rules of the look:
  *  - The participant looks through a pair of glasses: one wide lens inside a dark frame.
- *  - The HUD is translucent dark glass with a faint glow: small readable type, little chrome.
- *  - ONE accent color (lavender) for primary actions.
+ *  - Before the glasses it is a phone app (the intro): light, warm cream, big friendly type, one orange button.
+ *  - The HUD is translucent warm-dark glass with a faint glow: small readable type, little chrome.
+ *  - ONE accent color in the glasses (warm cream, like lamplight) for primary actions.
+ *  - Type is the system's rounded face where the phone has one.
  *  - Bread tones (warm crust -> grey) belong to breadcrumbs: the Loaf chip and the freshness bar.
  *  - Motion is gentle. The middle of the lens is never darkened or blurred.
  *  - The admin panel and results are deliberately plain.
  */
 
 :root {
-  --bg: #0b0f17;
-  --panel: rgba(13, 17, 27, 0.7);
-  --panel-strong: rgba(13, 17, 27, 0.9);
+  --bg: #17110d;
+  --panel: rgba(28, 20, 15, 0.7);
+  --panel-strong: rgba(28, 20, 15, 0.9);
   --card: rgba(255, 255, 255, 0.07);
   --card-strong: rgba(255, 255, 255, 0.12);
   --line: rgba(255, 255, 255, 0.16);
-  --text: #f5f7fb;
-  --muted: #bcc5d6;
+  --text: #fcf7f1;
+  --muted: #d8cbbd;
 
-  --accent: #b9a6ff;
-  --accent-ink: #1a1133;
-  --accent-soft: rgba(185, 166, 255, 0.2);
+  --accent: #ffe6c7;
+  --accent-ink: #3a2413;
+  --accent-soft: rgba(255, 224, 186, 0.22);
 
-  --hud-glow: rgba(140, 190, 255, 0.1);
+  --hud-glow: rgba(255, 200, 150, 0.1);
   --warn: #ffb86b;
-  --frame: #06070a;
+  --frame: #0a0706;
 
   /* Freshness (bread) tones. */
   --crust: #f2c178;
   --crust-fading: #c9a676;
   --crust-stale: #8d8f98;
 
-  --radius: 22px;
-  --radius-small: 16px;
+  --radius: 24px;
+  --radius-small: 18px;
   --tap: 56px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family:
+    ui-rounded,
+    'SF Pro Rounded',
+    -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
   font-size: 15px;
   line-height: 1.35;
   color: var(--text);
@@ -63,7 +75,7 @@ body,
 }
 
 body {
-  background: #05070b;
+  background: #0c0907;
   color: var(--text);
   /* Stand-in for air taps: nothing scrolls, zooms, selects or bounces by accident. */
   overflow: hidden;
@@ -142,9 +154,9 @@ input {
   overflow: hidden;
   overflow: clip;
   background:
-    radial-gradient(60% 34% at 50% 8%, rgba(130, 232, 255, 0.16), transparent 70%),
-    radial-gradient(40% 22% at 18% 30%, rgba(185, 166, 255, 0.14), transparent 70%),
-    linear-gradient(180deg, #121826 0%, #0c111c 54%, #171d2b 54.2%, #0a0e16 100%);
+    radial-gradient(60% 34% at 50% 8%, rgba(255, 206, 150, 0.18), transparent 70%),
+    radial-gradient(40% 22% at 18% 30%, rgba(255, 214, 170, 0.14), transparent 70%),
+    linear-gradient(180deg, #2a1e16 0%, #1c140f 54%, #30231a 54.2%, #150f0b 100%);
 }
 
 .camera-backdrop::after {
@@ -340,8 +352,8 @@ input {
 /* Before "Put on the glasses": the lens is dark and the frame is only hinted at. */
 .glasses.is-off .lens {
   background:
-    radial-gradient(60% 50% at 50% 0%, rgba(140, 190, 255, 0.1), transparent 70%),
-    radial-gradient(40% 40% at 12% 100%, rgba(185, 166, 255, 0.1), transparent 70%), #080b12;
+    radial-gradient(60% 50% at 50% 0%, rgba(255, 200, 150, 0.1), transparent 70%),
+    radial-gradient(40% 40% at 12% 100%, rgba(255, 214, 170, 0.1), transparent 70%), #120c09;
 }
 
 .glasses.is-off .lens-fx,
@@ -365,7 +377,7 @@ input {
   z-index: 5;
   pointer-events: none;
   opacity: 0;
-  background: #05070b;
+  background: #0c0907;
 }
 
 .lens-boot::after {
@@ -377,8 +389,8 @@ input {
   height: 2px;
   margin-top: -1px;
   border-radius: 2px;
-  background: #cfe4ff;
-  box-shadow: 0 0 18px 4px rgba(150, 200, 255, 0.55);
+  background: #ffe9cf;
+  box-shadow: 0 0 18px 4px rgba(255, 214, 170, 0.55);
   transform: scaleX(0);
 }
 
@@ -500,9 +512,9 @@ input {
 
 .hud-panel,
 .panel {
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: rgba(11, 15, 24, 0.66);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 240, 224, 0.13);
+  background: rgba(28, 20, 15, 0.66);
   -webkit-backdrop-filter: blur(16px) saturate(1.25);
   backdrop-filter: blur(16px) saturate(1.25);
   box-shadow:
@@ -525,8 +537,8 @@ input {
   justify-content: center;
   gap: 7px;
   min-height: 44px;
-  padding: 0 15px;
-  border-radius: 13px;
+  padding: 0 16px;
+  border-radius: 15px;
   font-size: 14px;
   font-weight: 650;
   line-height: 1.1;
@@ -540,7 +552,8 @@ input {
 .btn:active:not(:disabled),
 .chip:active,
 .tab:active,
-.goal:active,
+.goal-tile:active,
+.intro-btn:active:not(:disabled),
 .kind-option:active,
 .crumbs-button:active,
 .play:active,
@@ -556,7 +569,8 @@ input {
 .btn:focus-visible,
 .chip:focus-visible,
 .tab:focus-visible,
-.goal:focus-visible,
+.goal-tile:focus-visible,
+.intro-btn:focus-visible,
 .kind-option:focus-visible,
 .crumbs-button:focus-visible,
 .play:focus-visible,
@@ -569,12 +583,12 @@ input {
 .btn-primary {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 0 22px rgba(185, 166, 255, 0.28);
+  box-shadow: 0 0 22px rgba(255, 214, 170, 0.26);
 }
 
 .btn-glass {
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(11, 15, 24, 0.6);
+  background: rgba(28, 20, 15, 0.6);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
@@ -595,8 +609,8 @@ input {
 
 .btn-xl {
   min-height: 52px;
-  padding: 0 22px;
-  border-radius: 16px;
+  padding: 0 24px;
+  border-radius: 999px;
   font-size: 16px;
 }
 
@@ -703,7 +717,7 @@ input {
 .pill-new,
 .pill-mine {
   background: var(--accent-soft);
-  color: #dcd2ff;
+  color: #ffeeda;
 }
 
 .eyebrow {
@@ -806,6 +820,490 @@ input:focus {
   margin-top: 4px;
 }
 
+/* ---------- The app screens (before the glasses): a light, warm phone app ---------- */
+
+.app-intro {
+  background: #fbf4ea;
+}
+
+.intro {
+  --i-ink: #2a1d14;
+  --i-muted: #7a685a;
+  --i-accent: #e2591f;
+  --i-soft: #fdebd9;
+  --i-shadow: 0 1px 2px rgba(74, 44, 20, 0.06), 0 10px 26px rgba(74, 44, 20, 0.08);
+
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(14px + var(--safe-top)) calc(20px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(20px + var(--safe-left));
+  color: var(--i-ink);
+  background:
+    radial-gradient(120% 55% at 50% -12%, #ffdcb8 0%, transparent 62%), radial-gradient(70% 45% at 105% 105%, #ffe6cf 0%, transparent 65%),
+    #fbf4ea;
+}
+
+.intro-inner {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
+  width: min(440px, 100%);
+  min-height: 100%;
+  margin: 0 auto;
+}
+
+.intro-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.intro-brand {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--i-accent);
+}
+
+.intro-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-left: -6px;
+  padding: 0 10px 0 6px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--i-muted);
+}
+
+.intro-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.intro-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(42, 29, 20, 0.16);
+  transition:
+    width 0.3s ease,
+    background 0.3s ease;
+}
+
+.intro-dots .is-on {
+  width: 22px;
+  background: var(--i-accent);
+}
+
+.intro-body {
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  animation: intro-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.intro-lead {
+  display: grid;
+  gap: 10px;
+}
+
+.intro-art {
+  width: min(210px, 56%);
+  height: auto;
+  margin-bottom: 4px;
+}
+
+.intro h1 {
+  font-size: clamp(28px, 7.6vw, 34px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+}
+
+.intro-lede {
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--i-muted);
+}
+
+.intro-points {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intro-point {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--i-shadow);
+}
+
+.intro-point strong,
+.intro-point small {
+  display: block;
+}
+
+.intro-point strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.intro-point small {
+  margin-top: 1px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--i-muted);
+}
+
+.intro-emoji {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--i-soft);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.goal-tile {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: space-between;
+  gap: 10px;
+  min-height: 104px;
+  padding: 14px;
+  border: 2px solid transparent;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--i-shadow);
+  color: var(--i-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  transition:
+    transform 0.14s ease,
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.goal-tile.is-on {
+  border-color: var(--i-accent);
+  background: #fff6ee;
+}
+
+.goal-tile.is-on .intro-emoji {
+  background: #ffd9bd;
+}
+
+.goal-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--i-accent);
+  color: #fff;
+  transform: scale(0);
+  transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.goal-tile.is-on .goal-check {
+  transform: scale(1);
+}
+
+.intro-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intro-chips li {
+  padding: 7px 13px 7px 10px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--i-shadow);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Stays at the bottom of the screen. */
+.intro-cta {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+/* Shorter upright phones: tighter tiles so all six goals and the button fit without scrolling. */
+@media (orientation: portrait) and (max-height: 720px) {
+  .intro-inner {
+    gap: 8px;
+  }
+
+  .intro-body {
+    gap: 12px;
+  }
+
+  .intro h1 {
+    font-size: 26px;
+  }
+
+  .intro-lede {
+    font-size: 15.5px;
+  }
+
+  .intro-art {
+    width: 150px;
+  }
+
+  .goal-grid {
+    gap: 8px;
+  }
+
+  .goal-tile {
+    grid-template-columns: 38px 1fr;
+    align-items: center;
+    align-content: center;
+    min-height: 66px;
+    padding: 10px 12px;
+    font-size: 15px;
+  }
+
+  .goal-tile .intro-emoji {
+    width: 38px;
+    height: 38px;
+    font-size: 19px;
+  }
+
+  .goal-check {
+    top: 6px;
+    right: 6px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .intro-point {
+    padding: 9px 12px;
+  }
+}
+
+.intro-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f07a3a 0%, #d94f17 100%);
+  box-shadow:
+    0 10px 24px rgba(217, 79, 23, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  transition:
+    transform 0.12s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.intro-btn:disabled {
+  background: #eadfd2;
+  box-shadow: none;
+  color: #a39283;
+  cursor: default;
+}
+
+.intro-link {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--i-muted);
+}
+
+.intro-back:focus-visible,
+.intro-link:focus-visible,
+.goal-tile:focus-visible,
+.intro-btn:focus-visible {
+  outline: 3px solid rgba(226, 89, 31, 0.45);
+  outline-offset: 2px;
+}
+
+.intro-error {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fde3dc;
+  color: #8f2a12;
+  font-size: 14px;
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Sideways (short and wide): two columns, so every step still fits without scrolling. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .intro {
+    padding-top: calc(8px + var(--safe-top));
+    padding-bottom: calc(10px + var(--safe-bottom));
+  }
+
+  .intro-inner {
+    width: min(780px, 100%);
+    gap: 6px;
+  }
+
+  .intro-top {
+    min-height: 28px;
+  }
+
+  .intro-body {
+    gap: 10px;
+  }
+
+  .intro-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 22px;
+  }
+
+  .intro-lead {
+    gap: 6px;
+  }
+
+  .intro-art {
+    width: 124px;
+    margin-bottom: 0;
+  }
+
+  .intro h1 {
+    font-size: 24px;
+  }
+
+  .intro-lede {
+    font-size: 14.5px;
+    line-height: 1.32;
+  }
+
+  .intro-points {
+    gap: 7px;
+  }
+
+  .intro-point {
+    grid-template-columns: 36px 1fr;
+    padding: 7px 12px;
+    border-radius: 16px;
+  }
+
+  .intro-point strong {
+    font-size: 14.5px;
+  }
+
+  .intro-point small {
+    font-size: 12.5px;
+  }
+
+  .intro-emoji {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    font-size: 18px;
+  }
+
+  .goal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .goal-tile {
+    grid-template-columns: 36px 1fr;
+    align-items: center;
+    align-content: center;
+    min-height: 54px;
+    padding: 8px 30px 8px 10px;
+    border-radius: 18px;
+    font-size: 14px;
+  }
+
+  .goal-check {
+    top: 50%;
+    right: 8px;
+    width: 20px;
+    height: 20px;
+    margin-top: -10px;
+  }
+
+  .intro-cta {
+    grid-template-columns: 1fr;
+    justify-items: end;
+    padding-top: 6px;
+  }
+
+  .intro-chips li {
+    padding: 5px 11px 5px 8px;
+    font-size: 13.5px;
+  }
+
+  /* Skip sits beside Continue instead of under it. */
+  .intro-cta:has(.intro-link) {
+    grid-template-columns: auto auto;
+    justify-content: end;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .intro-cta:has(.intro-link) .intro-link {
+    order: -1;
+    padding: 0 12px;
+  }
+
+  .intro-cta .intro-error {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .intro-btn {
+    width: auto;
+    min-width: 230px;
+    min-height: 46px;
+    font-size: 16px;
+  }
+}
+
 /* ---------- The main view ---------- */
 
 .scene {
@@ -833,7 +1331,7 @@ input:focus {
   padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(11, 15, 24, 0.58);
+  background: rgba(28, 20, 15, 0.58);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow:
@@ -856,7 +1354,7 @@ input:focus {
 
 .tag-action {
   min-height: 38px;
-  color: #dcd2ff;
+  color: #ffeeda;
 }
 
 .tag-turn {
@@ -889,7 +1387,7 @@ input:focus {
   margin-top: -26px;
   border-radius: 18px;
   border: 1px solid rgba(242, 193, 120, 0.32);
-  background: rgba(11, 15, 24, 0.62);
+  background: rgba(28, 20, 15, 0.62);
   -webkit-backdrop-filter: blur(16px) saturate(1.25);
   backdrop-filter: blur(16px) saturate(1.25);
   box-shadow:
@@ -942,7 +1440,7 @@ input:focus {
   padding: 8px 13px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(11, 15, 24, 0.82);
+  background: rgba(28, 20, 15, 0.82);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.4);
@@ -976,7 +1474,7 @@ input:focus {
   padding: 14px 24px;
   border-radius: 18px;
   border: 1px solid rgba(242, 193, 120, 0.3);
-  background: rgba(11, 15, 24, 0.84);
+  background: rgba(28, 20, 15, 0.84);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   box-shadow:
@@ -1136,7 +1634,7 @@ input:focus {
   border-radius: 999px;
   box-shadow:
     0 8px 24px rgba(0, 0, 0, 0.45),
-    0 0 22px rgba(185, 166, 255, 0.35);
+    0 0 22px rgba(255, 214, 170, 0.35);
 }
 
 .add-heading {
@@ -1350,7 +1848,7 @@ input:focus {
   border-radius: 10px;
   background: rgba(4, 6, 12, 0.4);
   font-size: 13.5px;
-  color: #e6eaf2;
+  color: #f1e8de;
 }
 
 .crumb-warning {
@@ -1464,7 +1962,7 @@ input:focus {
 .btn-vote.is-on {
   border-color: transparent;
   background: var(--accent-soft);
-  color: #e6deff;
+  color: #fff0df;
 }
 
 .btn-vote:disabled {
@@ -1566,7 +2064,7 @@ input:focus {
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 0 20px rgba(185, 166, 255, 0.3);
+  box-shadow: 0 0 20px rgba(255, 214, 170, 0.3);
   transition: transform 0.12s ease;
 }
 
@@ -1575,7 +2073,7 @@ input:focus {
 }
 
 .play.is-playing {
-  background: #e6deff;
+  background: #fff0df;
 }
 
 .audio-main {
@@ -1715,7 +2213,7 @@ input:focus {
   font-size: 13.5px;
   font-weight: 750;
   align-content: center;
-  box-shadow: 0 0 30px rgba(185, 166, 255, 0.35);
+  box-shadow: 0 0 30px rgba(255, 214, 170, 0.35);
   transition: transform 0.12s ease;
 }
 
@@ -1780,66 +2278,11 @@ input:focus {
   font-weight: 700;
 }
 
-/* ---------- Onboarding: "What are you working toward?" (one HUD panel, before the station) ---------- */
-
-.goals {
-  display: grid;
-  justify-items: center;
-  gap: 9px;
-  width: min(560px, 100%);
-  padding: 16px 20px;
-  text-align: center;
-  animation: fade-up 0.3s ease both;
-}
-
-.goals h1 {
-  font-size: clamp(19px, 3.2vw, 24px);
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-
-.goal-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-
-.goal {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 46px;
-  padding: 6px 10px;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.2;
-  transition:
-    transform 0.12s ease,
-    background 0.18s ease;
-}
-
-.goal.is-on {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.goal-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.goal-actions .btn-xl {
-  min-height: 46px;
+/* Under the filter chips while "For you" is on: which goals the list was picked for. */
+.for-you-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* The made-up name on the thank-you screen, so a session can be matched to the team's own form. */
@@ -1888,15 +2331,6 @@ input:focus {
   padding-left: 22px;
   font-size: 17px;
   line-height: 1.35;
-}
-
-.plain-card.goals {
-  justify-items: stretch;
-  text-align: left;
-}
-
-.plain-card .goal-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* ---------- Upright phone: no glasses frame. Full-screen camera, the same controls, a bottom sheet. ---------- */
@@ -1982,10 +2416,6 @@ input:focus {
   .sheet-body {
     padding-bottom: calc(70px + var(--safe-bottom));
   }
-
-  .goal-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @keyframes sheet-up {
@@ -2009,23 +2439,6 @@ input:focus {
 
   .btn-xl {
     min-height: 46px;
-  }
-
-  .goals {
-    gap: 6px;
-    padding: 10px 16px;
-  }
-
-  .goals h1 {
-    font-size: 18px;
-  }
-
-  .goal {
-    min-height: 40px;
-  }
-
-  .goal-actions .btn-xl {
-    min-height: 42px;
   }
 }
 
@@ -2052,7 +2465,7 @@ html.is-admin body {
   overflow: auto;
   -webkit-user-select: text;
   user-select: text;
-  background: #0b0f17;
+  background: #17110d;
 }
 
 .admin {
@@ -2121,7 +2534,7 @@ html.is-admin body {
 .admin-alert {
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgba(185, 166, 255, 0.16);
+  background: rgba(255, 214, 170, 0.16);
   border: 1px solid var(--accent);
   font-weight: 600;
 }
@@ -2157,14 +2570,14 @@ html.is-admin body {
 }
 
 .abtn-strong {
-  background: rgba(185, 166, 255, 0.22);
+  background: rgba(255, 214, 170, 0.22);
   border-color: var(--accent);
 }
 
 .abtn-warn.is-on {
-  background: #f5f7fb;
-  border-color: #f5f7fb;
-  color: #10131b;
+  background: #fcf7f1;
+  border-color: #fcf7f1;
+  color: #1c140f;
 }
 
 .joint-grid {
@@ -2390,7 +2803,7 @@ html.is-admin body {
 }
 
 .mismatch {
-  background: rgba(185, 166, 255, 0.18);
+  background: rgba(255, 214, 170, 0.18);
   font-weight: 700;
 }
 

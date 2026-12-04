@@ -1,5 +1,12 @@
 # Changelog
 
+## App screens first, goals filter the tips, warmer look
+
+- **One system, two looks.** The experience now opens as a phone app (`Intro.tsx`): hello, the goals question, and a ready screen whose button is "Put on the glasses". Only then does the phone ask for the camera and become the glasses. The goals question moved out of the glasses HUD into these screens; the session is created with the goals in it.
+- **Goals filter the breadcrumbs.** Seeded tips carry `goal:<key>` tags (mirrored in both gyms); posted tips carry their author's goals. The panel opens on a new **For you** chip; **All** shows everything. No database migration: the tags live in the existing `tags` column and are applied by the seed (restart the dev server, or `npm run db:setup`).
+- **Warmer, friendlier look.** Rounded system type, a cream-and-orange app look, and in the glasses a warm dark-brown glass with cream buttons instead of navy and lavender. Pill-shaped main buttons, softer corners.
+- **Checked:** 118 tests, typecheck, lint and build pass; the app screens (390 x 780, 375 x 667, 780 x 360), the hand-off into the glasses, For you / All, the two-round link, the baseline and the admin panel were run in headless Chrome. Not checked on a physical phone.
+
 ## Goals onboarding, no in-app questionnaire, fixed QR codes
 
 - **Onboarding.** One screen after "Put on the glasses" and before the station: "What are you working toward?" with six goals (build muscle, get stronger, lose weight, build endurance, move and feel better, learn my way around). Pick any number, or skip. Stored on the session (`sessions.goals`, migration `003_goals.sql`), copied to the same person's second round so it is asked once, logged as a `goals_set` event, and shown in the admin panel, the results view and the CSV. It does not change which tips are shown. The baseline has the same question as a plain card.

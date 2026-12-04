@@ -15,6 +15,8 @@ interface Props {
   showMore: boolean;
   /** A filter chip is on, so "nothing here" may just mean "nothing with that tag". */
   filtered: boolean;
+  /** Shown under an empty filtered list: a way back to every tip. */
+  onShowAll: () => void;
   onShowMore: () => void;
   onVote: (view: CrumbView, value: VoteValue) => void;
   onHelped: (view: CrumbView, note?: string) => void;
@@ -23,7 +25,10 @@ interface Props {
   onNotesSeen: (view: CrumbView) => void;
 }
 
-export function TagFilters({ tag, onTag }: { tag: string | null; onTag: (tag: string | null) => void }) {
+/** Stands for "the tips that match my goals" in the filter state. */
+export const FOR_YOU = 'for-you';
+
+export function TagFilters({ tag, forYou, onTag }: { tag: string | null; forYou: boolean; onTag: (tag: string | null) => void }) {
   const chip = (key: string | null, label: string) => (
     <button
       key={label}
@@ -40,6 +45,7 @@ export function TagFilters({ tag, onTag }: { tag: string | null; onTag: (tag: st
   );
   return (
     <div className="chip-row" role="group" aria-label="Filter tips">
+      {forYou && chip(FOR_YOU, 'For you')}
       {chip(null, 'All')}
       {TAGS.map((t) => chip(t.key, t.label))}
     </div>
@@ -59,10 +65,15 @@ export function BreadcrumbList(props: Props) {
         <p className="empty">
           {list.total === 0
             ? props.filtered
-              ? `No ${noun} with that filter.`
+              ? `No ${noun} match that yet.`
               : `No ${noun} yet. Yours could be the first.`
             : 'Nothing fresh here right now.'}
         </p>
+      )}
+      {shown.length === 0 && list.total === 0 && props.filtered && (
+        <button type="button" className="btn btn-quiet btn-wide" onClick={() => (buzz(), props.onShowAll())}>
+          Show all tips
+        </button>
       )}
 
       {cards.map((view) => (

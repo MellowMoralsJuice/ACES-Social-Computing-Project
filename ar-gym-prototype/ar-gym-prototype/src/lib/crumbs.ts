@@ -42,18 +42,22 @@ export interface TabList {
 /**
  * One tab's breadcrumbs (Text or Audio), best first. Ranking = freshness + votes + thanks, with a
  * boost for the Loaf badge and the verified check and a penalty for a flagged tip (see rankScore).
- * `tag` narrows by a filter chip; `pinnedFirstId` keeps the participant's own just-posted tip on
+ * `tag` narrows by a filter chip, or by a list of tags of which a tip needs only one (the
+ * participant's goals: "For you"), in which case `ownContributorId`'s tips always stay in; `pinnedFirstId` keeps the participant's own just-posted tip on
  * top, and anything posted in the last few minutes floats above the rest so new tips land at the top.
  */
 export function tabList(
   crumbs: Breadcrumb[],
   clock: DecayClock,
   kind: BreadcrumbKind,
-  tag: string | null,
+  tag: string | readonly string[] | null,
   pinnedFirstId: string | null,
+  ownContributorId: string | null = null,
 ): TabList {
+  const matches = (b: Breadcrumb) =>
+    !tag || (typeof tag === 'string' ? b.tags.includes(tag) : b.contributor_id === ownContributorId || tag.some((t) => b.tags.includes(t)));
   const views = crumbs
-    .filter((b) => b.kind === kind && (!tag || b.tags.includes(tag)))
+    .filter((b) => b.kind === kind && matches(b))
     .map((b) => viewOf(b, clock))
     .sort((a, b) => {
       if (a.crumb.id === pinnedFirstId) return -1;

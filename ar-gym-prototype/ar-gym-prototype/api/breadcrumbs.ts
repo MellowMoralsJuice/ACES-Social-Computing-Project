@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { applyInteraction, freshnessAt } from '../shared/decay.js';
+import { goalTags } from '../shared/goals.js';
 import { AUDIO_MAX_SECONDS, TAG_KEYS, TIP_MAX_LENGTH, TIP_MIN_LENGTH, cleanTipText, tipHash } from '../shared/text.js';
 import type { Breadcrumb, BreadcrumbKind, BreadcrumbsResponse, CreateBreadcrumbResponse } from '../shared/types.js';
 import { readClip, storeClip } from './_lib/audio.js';
@@ -99,7 +100,9 @@ export default route(
       if (session.baseline_mode) throw new HttpError(403, 'baseline', 'This is off in this version.');
 
       const station = await getStationByCode(db, input.station);
-      const tags = input.tags.filter((tag) => TAG_KEYS.includes(tag));
+      // The visible tags the author picked, plus the author's own goals, so the tip shows up under
+      // "For you" for people working toward the same thing.
+      const tags = [...input.tags.filter((tag) => TAG_KEYS.includes(tag)), ...goalTags(session.goals)];
       if (input.audio && input.kind !== 'audio') throw new HttpError(400, 'kind_mismatch', 'A recording has to be an audio tip.');
       const recorded = input.kind === 'audio' && input.audio !== undefined;
       // A recording speaks for itself; a typed tip (shown or read aloud) needs its words.

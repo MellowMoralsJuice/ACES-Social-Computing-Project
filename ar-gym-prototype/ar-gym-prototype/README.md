@@ -8,7 +8,7 @@ Breadcrumbs are the whole product: short tips other people left at one station (
 - **Everyone can read, vote, thank and add.** There are no roles and no picker: the app goes straight into the experience. Each session is anonymous and gets a made-up name like "Guest 4".
 - **Useful / Not useful** votes and a **Helped me** button that opens a one-tap thank-you the tip's author can read.
 - **Adding:** type a tip, or record up to 20 seconds of audio. If the microphone is blocked, "Type it and I will read it aloud" saves the words and phones speak them.
-- A one-screen **goals onboarding** ("What are you working toward?"), a **behavior log**, **results view** and **CSV export** for the class write-up, a **plain-text baseline** for comparison, and a hidden **admin panel** for the Fast-forward (time-skip) control. There is no questionnaire in the app: the team runs its own form afterwards (see section 4 for matching the two).
+- **It starts as a phone app and becomes the glasses.** Three light, warm app screens (hello, "What are you working toward?", ready) end in "Put on the glasses". The goals picked there **filter the tips**: the list opens on "For you". Also: a a **behavior log**, **results view** and **CSV export** for the class write-up, a **plain-text baseline** for comparison, and a hidden **admin panel** for the Fast-forward (time-skip) control. There is no questionnaire in the app: the team runs its own form afterwards (see section 4 for matching the two).
 
 The glasses are a picture on the phone: one continuous view, no optics, and nothing in the camera picture is recognized. There is no hologram, ghost, form feedback, pose tracking, hotspot or role in this version.
 
@@ -158,7 +158,7 @@ The station exists in two versions. Each participant sees both, and what they do
 
 **Run it with the two order links.** One link runs both gyms back to back on one phone:
 
-1. Welcome, the goals question, then the first gym.
+1. The app screens (hello, goals, ready), then "Put on the glasses" and the first gym.
 2. A handover screen: "Next: the same station at a different gym."
 3. The second gym (the goals question is not asked again; the answer is carried over), then the thank-you.
 
@@ -268,12 +268,13 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 
 **The glasses (phone sideways)**
 
-- **Welcome.** Dark and minimal, one button: "Put on the glasses". A one-line explanation comes first ("Your phone will ask to use its camera so you can see the room through them. Nothing is recorded or saved."), then the phone's own permission prompt, then a one-second power-on: the picture opens from a bright line, the frame fades in and the HUD boots.
+- **The app screens come first (Intro.tsx).** Before any glasses, the phone is an ordinary app: cream background, big rounded type, white cards, one orange button. Three steps with progress dots and a Back button: hello, "What are you working toward?" (six goal tiles, any number, or Skip), and ready ("Turn your phone sideways", "Say yes to the camera. Nothing is recorded or saved."). It works upright and sideways. The last button, "Put on the glasses", creates the session with the goals in it, triggers the phone's camera prompt and plays a one-second power-on: the picture opens from a bright line, the frame fades in and the HUD boots.
+- **Goals filter the tips.** Every seeded tip is tagged with the goals it helps with (`goal:<key>` in its tags, `shared/seed.ts`; every goal has at least two text tips and one audio tip, identically in both gyms), and a tip a participant posts is tagged with that participant's goals. In the panel the filter row starts with **For you**, switched on: the tips that match at least one of your goals, plus your own. A line under it says what it was picked for. **All** is one tap away, and someone who skipped the goals just sees All. The Breadcrumbs button and the tab counts still count every tip. Because both gyms carry the same goal tags tip for tip, the gym A / gym B comparison is unaffected; but two people with different goals now see different lists, so keep `goals` in mind when comparing people.
 - **Field of view.** The rear camera fills one wide rounded lens. Around it is a dark frame that is slightly thicker along the top, with a nose-bridge notch at the bottom center and darker temple areas left and right. One continuous view, not two lenses. Rear camera only; there is no flip.
-- **Lens effects, all subtle:** a soft vignette at the rim, a faint diagonal glare, a very slight cool tint, and a thin highlight where the lens meets the frame. The middle of the view is not darkened or blurred.
+- **Lens effects, all subtle:** a soft vignette at the rim, a faint diagonal glare, a very slight tint, and a thin highlight where the lens meets the frame. The middle of the view is not darkened or blurred.
 - **HUD.** Translucent dark glass panels with a soft shadow and a faint glow, rounded corners, small type, little chrome. A tiny status strip in the top right corner shows a camera dot, a battery icon and the clock (the battery is the phone's real level where the browser shares it; iPhone Safari does not, so it shows full there).
 - **Closed state.** Only the station label top left, a labeled **Breadcrumbs** button on the right with a loaf icon and a count, and **Finish**. The center is clear.
-- **The same frame holds everything:** welcome, camera permission, the main view, adding a breadcrumb, the goals question (one HUD panel over the dimmed live camera) and the thank-you.
+- **The same frame holds everything:** the power-on, the main view, adding a breadcrumb, the handover between the two gyms and the thank-you. The HUD is warm: dark-brown glass, cream buttons, rounded type.
 
 **Phone upright**
 
@@ -328,7 +329,7 @@ So the Breadcrumbs button reads 10 at the start (Text 8, Audio 2); after one wee
 
 Tested here:
 
-- **114 automated tests pass** (`npm test`), including that the new gym mirrors the established one tip for tip, that each gym lists only its own tips, and that a person's two rounds share a participant id: the decay math and the seed table above, pins, ranking, top-3 / See more / filters / new tips on top / faded tips, duplicate hashing, the onboarding goals and finishing a session, the behavior summary (tabs, audio plays and seconds listened), and every API route: the ten seeds and the two transcripts, anonymous sessions with guest names and optional group tags, one vote and one thanks per participant, thank-you notes (length cap, set once, visible only to the author, none on your own tip), posting text, uploading a recording (type list, file-header check, 1 MB cap, 20-second cap, rate limit, per-session cap), playing it back whole and in byte ranges, the read-aloud audio tip, input validation, PIN auth, time-skip without row rewrites, admin actions, results and CSV, and the refusal to run on an old schema.
+- **118 automated tests pass** (`npm test`), including that the new gym mirrors the established one tip for tip, that each gym lists only its own tips, and that a person's two rounds share a participant id: the decay math and the seed table above, pins, ranking, top-3 / See more / filters / new tips on top / faded tips, duplicate hashing, the onboarding goals and finishing a session, the behavior summary (tabs, audio plays and seconds listened), and every API route: the ten seeds and the two transcripts, anonymous sessions with guest names and optional group tags, one vote and one thanks per participant, thank-you notes (length cap, set once, visible only to the author, none on your own tip), posting text, uploading a recording (type list, file-header check, 1 MB cap, 20-second cap, rate limit, per-session cap), playing it back whole and in byte ranges, the read-aloud audio tip, input validation, PIN auth, time-skip without row rewrites, admin actions, results and CSV, and the refusal to run on an old schema.
 - **91 checks in a headless phone-sized browser, with no console errors**, using a stand-in camera picture and the browser's fake microphone:
   - **Landscape (844 x 390):** welcome, "Put on the glasses", the power-on, the closed state (station label, Breadcrumbs button with count, Finish, nothing else), the panel at 45% of the lens with no tab preselected, both tabs, top 3 and See more, the flagged warning, voting, Helped me and a one-tap thank-you, adding a text tip, recording, listening back, re-recording and posting an audio tip, playing the stored recording, a second phone seeing the new tip arrive without a reload, the author seeing a thank-you, the scripted "One week later" after 20 seconds, Finish, the whole survey with the right follow-ups, and the thank-you screen.
   - **Portrait (390 x 844):** not blocked, full-screen camera, no frame, the dismissible "turn your phone" hint, the bottom sheet, swipe down to close, recording and posting.
@@ -384,7 +385,7 @@ tests/          decay.test.ts, shared.test.ts, api.test.ts
 
 Where to change things for week 10:
 
-- Onboarding goals: `shared/goals.ts` (no schema change needed).
+- Onboarding goals: `shared/goals.ts`. Which tips each goal shows: the `goalTags([...])` on each tip in `shared/seed.ts` (restart the dev server, or run `npm run db:setup`, to apply). The app screens: `src/components/Intro.tsx`.
 - Seed tips and the two audio scripts: `shared/seed.ts` (if you change a script, change it in `scripts/generate-audio.sh` too and regenerate). Starter phrases and limits: `shared/text.ts`. Decay numbers: the `DECAY` constant in `shared/decay.ts` (re-run `npm test`; the seed table is asserted there).
 - The look of the glasses: the "The glasses" block in `src/styles.css` (frame thickness, lens radius, vignette, glare, tint are each one rule).
 

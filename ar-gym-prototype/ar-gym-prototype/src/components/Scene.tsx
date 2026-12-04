@@ -20,6 +20,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_SECONDS } from '../../shared/decay';
+import { GOAL_LABELS, goalTags } from '../../shared/goals';
 import type { BreadcrumbKind, CreateBreadcrumbResponse, SessionInfo, VoteValue } from '../../shared/types';
 import { ApiFailure } from '../lib/api';
 import { crumbLabel, liveCount, offsetLabel, tabList, viewOf, type CrumbView } from '../lib/crumbs';
@@ -29,7 +30,7 @@ import { KEYS, loadJson, saveJson } from '../lib/storage';
 import { track } from '../lib/tracker';
 import type { Gym } from '../lib/useGym';
 import { AddBreadcrumb } from './AddBreadcrumb';
-import { BreadcrumbList, TagFilters } from './BreadcrumbList';
+import { BreadcrumbList, FOR_YOU, TagFilters } from './BreadcrumbList';
 import type { CameraStatus } from './Camera';
 import {
   IconArrow,
@@ -76,7 +77,10 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
   const [confirming, setConfirming] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [pinnedFirstId, setPinnedFirstId] = useState<string | null>(null);
-  const [tag, setTag] = useState<string | null>(null);
+  // The list opens on the tips that match this participant's goals (if they picked any). "All" is one tap away.
+  const defaultTag = session.goals.length > 0 ? FOR_YOU : null;
+  const [tag, setTag] = useState<string | null>(defaultTag);
+  const myGoalTags = useMemo(() => goalTags(session.goals), [session.goals]);
   const [showMore, setShowMore] = useState<Partial<Record<BreadcrumbKind, boolean>>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
@@ -113,8 +117,8 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
   );
   const total = counts.text + counts.audio;
   const list = useMemo(
-    () => (tab ? tabList(breadcrumbs, clock, tab, tag, pinnedFirstId) : null),
-    [breadcrumbs, clock, tab, tag, pinnedFirstId],
+    () => (tab ? tabList(breadcrumbs, clock, tab, tag === FOR_YOU ? myGoalTags : tag, pinnedFirstId, myContributorId) : null),
+    [breadcrumbs, clock, tab, tag, pinnedFirstId, myGoalTags, myContributorId],
   );
   const listShowing = panel === 'list' && tab !== null;
 
@@ -213,9 +217,9 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
       }
       open.current.tab = next;
       setTab(next);
-      setTag(null);
+      setTag(defaultTag);
     },
-    [logTabLeft],
+    [logTabLeft, defaultTag],
   );
 
   // Log each tip once, the first time it is actually in this participant's list.
@@ -549,11 +553,13 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
               <div className="sheet-tools">
                 <TagFilters
                   tag={tag}
+                  forYou={session.goals.length > 0}
                   onTag={(next) => {
                     setTag(next);
                     track('filter_used', { tag: next ?? 'all', tab });
                   }}
                 />
+                {tag === FOR_YOU && <p className="for-you-note">Picked for: {session.goals.map((g) => GOAL_LABELS[g]).join(', ')}</p>}
               </div>
             )
           }
@@ -584,6 +590,10 @@ export function Scene({ session, gym, portrait, camera, onCameraRetry, onFinish 
                 highlightedId={highlightedId}
                 showMore={Boolean(showMore[tab])}
                 filtered={tag !== null}
+                onShowAll={() => {
+                  setTag(null);
+                  track('filter_used', { tag: 'all', tab });
+                }}
                 onShowMore={() => {
                   setShowMore((current) => ({ ...current, [tab]: true }));
                   track('see_more_opened', { tab, more: list.more.length });

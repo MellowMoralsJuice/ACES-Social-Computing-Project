@@ -984,6 +984,39 @@ describe('onboarding goals and finishing', () => {
     expect(logged[0].metadata).toMatchObject({ goals: ['build_muscle', 'lose_weight'], skipped: false });
   });
 
+  it('the app screens send the goals when the session starts', async () => {
+    const res = await call<SessionInfo>(sessions, { method: 'POST', body: { goals: ['mobility', 'build_muscle'] } });
+    expect(res.status).toBe(200);
+    expect(res.json.goals).toEqual(['build_muscle', 'mobility']);
+    const logged = await db.query<{ metadata: Record<string, unknown> }>(
+      "select metadata from behavior_events where session_id = $1::uuid and event_type = 'goals_set'",
+      [res.json.id],
+    );
+    expect(logged).toHaveLength(1);
+    expect(logged[0].metadata).toMatchObject({ goals: ['build_muscle', 'mobility'], skipped: false });
+    expect((await call(sessions, { method: 'POST', body: { goals: ['get_rich'] } })).status).toBe(400);
+    // Skipped in the app screens: an empty list, still logged as answered.
+    const skipped = await call<SessionInfo>(sessions, { method: 'POST', body: { goals: [] } });
+    expect(skipped.json.goals).toEqual([]);
+  });
+
+  it("a posted tip carries its author's goals, so it shows up under For you for people like them", async () => {
+    const author = (await call<SessionInfo>(sessions, { method: 'POST', body: { goals: ['endurance'] } })).json;
+    const res = await call(breadcrumbs, {
+      method: 'POST',
+      body: {
+        session_id: author.id,
+        station: STATION.code,
+        kind: 'text',
+        body: 'Count three seconds on the way down.',
+        tags: ['for-beginners', 'goal:lose_weight'],
+      },
+    });
+    expect(res.status).toBe(200);
+    // The visible tag they picked plus their own goal; a goal tag sent by the client is ignored.
+    expect(res.json.breadcrumb.tags).toEqual(['for-beginners', 'goal:endurance']);
+  });
+
   it('skipping is an empty list; unknown goals and unknown sessions are refused', async () => {
     const s = await newSession();
     const skipped = await update({ session_id: s.id, goals: [] });

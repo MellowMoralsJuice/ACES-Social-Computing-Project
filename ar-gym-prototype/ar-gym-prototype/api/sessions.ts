@@ -1,5 +1,6 @@
 /**
- * POST /api/sessions  { group?, baseline?, gym?, after? } — start an anonymous participant session.
+ * POST /api/sessions  { group?, baseline?, gym?, after?, goals? } — start an anonymous participant session.
+ *      `goals` is the onboarding answer from the app screens (keys from shared/goals.ts; empty = skipped).
  * POST /api/sessions  { session_id, goals?, finished? } — update one:
  *      `goals` is the onboarding answer (a list of keys from shared/goals.ts; empty = skipped),
  *      `finished: true` marks the session complete when the participant taps Finish.
@@ -31,6 +32,7 @@ const Body = z.object({
   baseline: z.boolean().optional().default(false),
   gym: z.enum(['established', 'new']).optional().default('established'),
   after: uuid.nullable().optional(),
+  goals: z.array(z.enum(GOAL_KEYS)).max(GOAL_KEYS.length).optional(),
 });
 
 const Update = z.object({
@@ -83,7 +85,8 @@ export default route('sessions', {
       // Round 2 of the same person: carry their participant id over from the first session.
       const first = input.after ? await requireSession(tx, input.after) : null;
       const round = first ? 2 : 1;
-      const goals = first?.goals ?? [];
+      // Round 2 keeps the person's goals from round 1; otherwise the answer comes with the request.
+      const goals = first ? first.goals : cleanGoals(input.goals ?? []);
 
       const rows = await tx.query(
         `insert into sessions (group_tag, prototype_version, baseline_mode, override_active, gym, round, participant_id, goals)
@@ -116,6 +119,7 @@ export default route('sessions', {
         is_seeded: false,
       };
 
+      if (!first && input.goals !== undefined) await logEvent(tx, id, 'goals_set', null, { goals, skipped: goals.length === 0 });
       await logEvent(tx, id, 'session_started', null, {
         group,
         baseline: input.baseline,
