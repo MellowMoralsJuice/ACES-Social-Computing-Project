@@ -178,9 +178,9 @@ describe('crowd control: top 3 per tab, See more, filters, new tips on top, fade
     ];
     expect(tabList(crumbs, clock, 'text', 'fixing-my-wrist', null).top.map((v) => v.crumb.body)).toEqual(['b']);
     // "For you": a list of tags, of which a tip needs only one. The participant's own tips always stay in.
-    expect(tabList(crumbs, clock, 'text', ['fixing-my-wrist', 'goal:mobility'], null).top.map((v) => v.crumb.body)).toEqual(['b']);
-    expect(tabList(crumbs, clock, 'text', ['goal:mobility'], null).total).toBe(0);
-    expect(tabList(crumbs, clock, 'text', ['goal:mobility'], null, crumbs[0].contributor_id).total).toBeGreaterThan(0);
+    expect(tabList(crumbs, clock, 'text', ['fixing-my-wrist', 'goal:running'], null).top.map((v) => v.crumb.body)).toEqual(['b']);
+    expect(tabList(crumbs, clock, 'text', ['goal:running'], null).total).toBe(0);
+    expect(tabList(crumbs, clock, 'text', ['goal:running'], null, crumbs[0].contributor_id).total).toBeGreaterThan(0);
     expect(tabList(crumbs, clock, 'text', null, crumbs[2].id).top[0].crumb.body).toBe('c');
   });
 
@@ -208,12 +208,11 @@ describe('crowd control: top 3 per tab, See more, filters, new tips on top, fade
 });
 
 describe('onboarding goals', () => {
-  it('is a short list with unique keys and labels, and includes building muscle', () => {
-    expect(GOALS.length).toBeGreaterThanOrEqual(4);
-    expect(GOALS.length).toBeLessThanOrEqual(6); // one screen inside the lens, no scrolling
+  it('is two options, lifting and running, with unique keys and labels', () => {
+    expect(GOAL_KEYS).toEqual(['lifting', 'running']); // two options on purpose
     expect(new Set(GOAL_KEYS).size).toBe(GOALS.length);
     expect(new Set(GOALS.map((g) => g.label)).size).toBe(GOALS.length);
-    expect(GOAL_LABELS.build_muscle).toBe('Build muscle');
+    expect(GOAL_LABELS.lifting).toBe('Lifting');
     for (const key of GOAL_KEYS) expect(key).toMatch(/^[a-z_]{1,24}$/);
   });
 
@@ -227,21 +226,27 @@ describe('onboarding goals', () => {
     }
     // Every seeded tip helps with at least one goal, so nothing is unreachable from "For you".
     for (const b of SEED_BREADCRUMBS) expect(goalsOfTags(b.tags).length, b.nickname).toBeGreaterThan(0);
+    // The two lists really differ: some tips are for lifting only, some for running only.
+    const only = (key: 'lifting' | 'running') => seedFor('established').filter((b) => goalsOfTags(b.tags).join() === key);
+    expect(only('lifting').length).toBeGreaterThanOrEqual(2);
+    expect(only('running').length).toBeGreaterThanOrEqual(2);
+    // Novice focused: every running-only tip is tagged for beginners.
+    for (const b of only('running')) expect(b.tags, b.nickname).toContain('for-beginners');
     const counts = (gym: 'established' | 'new') => GOAL_KEYS.map((key) => seedFor(gym).filter((b) => b.tags.includes(goalTag(key))).length);
     expect(counts('new')).toEqual(counts('established'));
   });
 
   it('goal tags are kept apart from the visible filter chips', () => {
-    expect(goalTags(['build_muscle', 'mobility'])).toEqual(['goal:build_muscle', 'goal:mobility']);
-    expect(goalsOfTags(['for-beginners', 'goal:mobility', 'goal:nonsense'])).toEqual(['mobility']);
+    expect(goalTags(['lifting', 'running'])).toEqual(['goal:lifting', 'goal:running']);
+    expect(goalsOfTags(['for-beginners', 'goal:running', 'goal:nonsense'])).toEqual(['running']);
     for (const key of GOAL_KEYS) expect(TAG_KEYS).not.toContain(goalTag(key));
   });
 
   it('cleans a list: known goals only, no repeats, in the listed order', () => {
-    expect(cleanGoals(['lose_weight', 'build_muscle', 'lose_weight', 'get_rich'])).toEqual(['build_muscle', 'lose_weight']);
+    expect(cleanGoals(['running', 'lifting', 'running', 'get_rich'])).toEqual(['lifting', 'running']);
     expect(cleanGoals([])).toEqual([]);
     expect(cleanGoals(null)).toEqual([]);
-    expect(cleanGoals('build_muscle')).toEqual([]);
+    expect(cleanGoals('lifting')).toEqual([]);
   });
 });
 

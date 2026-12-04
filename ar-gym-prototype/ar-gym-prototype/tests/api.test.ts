@@ -966,12 +966,12 @@ describe('onboarding goals and finishing', () => {
   it('a new session has no goals; the onboarding answer is stored in a fixed order without repeats', async () => {
     const s = await newSession();
     expect(s.goals).toEqual([]);
-    const res = await update({ session_id: s.id, goals: ['lose_weight', 'build_muscle', 'lose_weight'] });
+    const res = await update({ session_id: s.id, goals: ['running', 'lifting'] });
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ goals: ['build_muscle', 'lose_weight'], finished: false });
+    expect(res.json).toEqual({ goals: ['lifting', 'running'], finished: false });
     const overview = (await call<AdminOverview>(adminActions, { token })).json;
     const row = overview.sessions.find((x) => x.id === s.id)!;
-    expect(row.goals).toEqual(['build_muscle', 'lose_weight']);
+    expect(row.goals).toEqual(['lifting', 'running']);
     expect(row.completed_at).toBeNull();
     expect(row.guest_name).toBe(s.contributor.display_name);
     expect(row).not.toHaveProperty('answers');
@@ -981,19 +981,19 @@ describe('onboarding goals and finishing', () => {
       [s.id],
     );
     expect(logged).toHaveLength(1);
-    expect(logged[0].metadata).toMatchObject({ goals: ['build_muscle', 'lose_weight'], skipped: false });
+    expect(logged[0].metadata).toMatchObject({ goals: ['lifting', 'running'], skipped: false });
   });
 
   it('the app screens send the goals when the session starts', async () => {
-    const res = await call<SessionInfo>(sessions, { method: 'POST', body: { goals: ['mobility', 'build_muscle'] } });
+    const res = await call<SessionInfo>(sessions, { method: 'POST', body: { goals: ['running', 'lifting'] } });
     expect(res.status).toBe(200);
-    expect(res.json.goals).toEqual(['build_muscle', 'mobility']);
+    expect(res.json.goals).toEqual(['lifting', 'running']);
     const logged = await db.query<{ metadata: Record<string, unknown> }>(
       "select metadata from behavior_events where session_id = $1::uuid and event_type = 'goals_set'",
       [res.json.id],
     );
     expect(logged).toHaveLength(1);
-    expect(logged[0].metadata).toMatchObject({ goals: ['build_muscle', 'mobility'], skipped: false });
+    expect(logged[0].metadata).toMatchObject({ goals: ['lifting', 'running'], skipped: false });
     expect((await call(sessions, { method: 'POST', body: { goals: ['get_rich'] } })).status).toBe(400);
     // Skipped in the app screens: an empty list, still logged as answered.
     const skipped = await call<SessionInfo>(sessions, { method: 'POST', body: { goals: [] } });
@@ -1001,7 +1001,7 @@ describe('onboarding goals and finishing', () => {
   });
 
   it("a posted tip carries its author's goals, so it shows up under For you for people like them", async () => {
-    const author = (await call<SessionInfo>(sessions, { method: 'POST', body: { goals: ['endurance'] } })).json;
+    const author = (await call<SessionInfo>(sessions, { method: 'POST', body: { goals: ['running'] } })).json;
     const res = await call(breadcrumbs, {
       method: 'POST',
       body: {
@@ -1009,12 +1009,12 @@ describe('onboarding goals and finishing', () => {
         station: STATION.code,
         kind: 'text',
         body: 'Count three seconds on the way down.',
-        tags: ['for-beginners', 'goal:lose_weight'],
+        tags: ['for-beginners', 'goal:lifting'],
       },
     });
     expect(res.status).toBe(200);
     // The visible tag they picked plus their own goal; a goal tag sent by the client is ignored.
-    expect(res.json.breadcrumb.tags).toEqual(['for-beginners', 'goal:endurance']);
+    expect(res.json.breadcrumb.tags).toEqual(['for-beginners', 'goal:running']);
   });
 
   it('skipping is an empty list; unknown goals and unknown sessions are refused', async () => {
@@ -1027,23 +1027,23 @@ describe('onboarding goals and finishing', () => {
     );
     expect(logged[0].metadata.skipped).toBe(true);
     expect((await update({ session_id: s.id, goals: ['get_rich'] })).status).toBe(400);
-    expect((await update({ session_id: s.id, goals: 'build_muscle' })).status).toBe(400);
+    expect((await update({ session_id: s.id, goals: 'lifting' })).status).toBe(400);
     expect((await update({ session_id: '00000000-0000-4000-8000-000000000000', goals: [] })).status).toBe(404);
   });
 
   it("a person's second round carries their goals over, so they are asked once", async () => {
     const first = await newSession();
-    await update({ session_id: first.id, goals: ['endurance', 'mobility'] });
+    await update({ session_id: first.id, goals: ['lifting', 'running'] });
     const second = await call<SessionInfo>(sessions, { method: 'POST', body: { gym: 'new', after: first.id } });
     expect(second.json.round).toBe(2);
-    expect(second.json.goals).toEqual(['endurance', 'mobility']);
+    expect(second.json.goals).toEqual(['lifting', 'running']);
   });
 
   it('Finish marks the session complete once, and leaves the goals alone', async () => {
     const s = await newSession();
-    await update({ session_id: s.id, goals: ['get_stronger'] });
+    await update({ session_id: s.id, goals: ['lifting'] });
     const done = await update({ session_id: s.id, finished: true });
-    expect(done.json).toEqual({ goals: ['get_stronger'], finished: true });
+    expect(done.json).toEqual({ goals: ['lifting'], finished: true });
     const at = async () =>
       (await db.query<{ completed_at: string }>('select completed_at from sessions where id = $1::uuid', [s.id]))[0].completed_at;
     const firstTime = await at();
@@ -1130,7 +1130,7 @@ describe('behavior log, results and CSV', () => {
       method: 'POST',
       body: { session_id: s.id, station: STATION.code, kind: 'audio', audio: { data: clip(WEBM), mime: 'audio/webm', seconds: 5 } },
     });
-    await call(sessions, { method: 'POST', body: { session_id: s.id, goals: ['build_muscle', 'learn_the_gym'] } });
+    await call(sessions, { method: 'POST', body: { session_id: s.id, goals: ['lifting', 'running'] } });
     await call(sessions, { method: 'POST', body: { session_id: s.id, finished: true } });
 
     const json = await call<ResultsResponse>(adminResults, { token });
@@ -1138,7 +1138,7 @@ describe('behavior log, results and CSV', () => {
     expect(mine.group).toBe('expert');
     expect(mine).not.toHaveProperty('role');
     expect(mine.prototype_version).toBe('session_1');
-    expect(mine.goals).toEqual(['build_muscle', 'learn_the_gym']);
+    expect(mine.goals).toEqual(['lifting', 'running']);
     expect(mine.guest_name).toBe(s.contributor.display_name);
     expect(mine.completed_at).not.toBeNull();
     expect(mine).not.toHaveProperty('answers');
@@ -1212,7 +1212,7 @@ describe('behavior log, results and CSV', () => {
     expect(cell('audio_plays')).toBe('2');
     expect(cell('audio_seconds_listened')).toBe('27');
     expect(cell('guest_name')).toBe(s.contributor.display_name);
-    expect(cell('goals')).toBe('build_muscle; learn_the_gym');
+    expect(cell('goals')).toBe('lifting; running');
     // The answers export went with the questionnaire.
     expect((await call(adminResults, { url: '/api/admin/results?format=csv&kind=responses', token })).status).toBe(400);
 

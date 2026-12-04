@@ -981,18 +981,17 @@ input:focus {
 
 .goal-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .goal-tile {
   position: relative;
   display: grid;
-  justify-items: start;
-  align-content: space-between;
-  gap: 10px;
-  min-height: 104px;
-  padding: 14px;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 14px;
+  min-height: 96px;
+  padding: 16px 48px 16px 16px;
   border: 2px solid transparent;
   border-radius: 22px;
   background: #fff;
@@ -1013,18 +1012,44 @@ input:focus {
   background: #fff6ee;
 }
 
+.goal-tile .intro-emoji {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  font-size: 28px;
+}
+
 .goal-tile.is-on .intro-emoji {
   background: #ffd9bd;
 }
 
+.goal-text strong,
+.goal-text small {
+  display: block;
+}
+
+.goal-text strong {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.goal-text small {
+  margin-top: 2px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--i-muted);
+}
+
 .goal-check {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 50%;
+  right: 16px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
+  margin-top: -13px;
   border-radius: 999px;
   background: var(--i-accent);
   color: #fff;
@@ -1085,30 +1110,8 @@ input:focus {
     width: 150px;
   }
 
-  .goal-grid {
-    gap: 8px;
-  }
-
   .goal-tile {
-    grid-template-columns: 38px 1fr;
-    align-items: center;
-    align-content: center;
-    min-height: 66px;
-    padding: 10px 12px;
-    font-size: 15px;
-  }
-
-  .goal-tile .intro-emoji {
-    width: 38px;
-    height: 38px;
-    font-size: 19px;
-  }
-
-  .goal-check {
-    top: 6px;
-    right: 6px;
-    width: 20px;
-    height: 20px;
+    min-height: 84px;
   }
 
   .intro-point {
@@ -1245,26 +1248,19 @@ input:focus {
   }
 
   .goal-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .goal-tile {
-    grid-template-columns: 36px 1fr;
-    align-items: center;
-    align-content: center;
-    min-height: 54px;
-    padding: 8px 30px 8px 10px;
-    border-radius: 18px;
-    font-size: 14px;
+    grid-template-columns: 48px 1fr;
+    min-height: 84px;
+    padding: 12px 44px 12px 14px;
   }
 
-  .goal-check {
-    top: 50%;
-    right: 8px;
-    width: 20px;
-    height: 20px;
-    margin-top: -10px;
+  .goal-tile .intro-emoji {
+    width: 48px;
+    height: 48px;
+    font-size: 24px;
   }
 
   .intro-cta {

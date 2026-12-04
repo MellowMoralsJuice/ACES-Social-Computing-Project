@@ -1,5 +1,11 @@
 # Changelog
 
+## Two goals: lifting or running
+
+- **Onboarding.** The goals question is now "What brings you in today?" with two tiles, **Lifting** and **Running** (one, both, or skip), instead of six goals.
+- **Tips tailored to each, written for beginners.** Every seeded tip is tagged for lifting, running or both. Two gym A tips were rewritten for runners new to the weights ("For running, go light: 12 to 15 smooth reps...", "Sit tall like you run tall...") and one gym B tip was reworded to mirror it. Counts, votes, badges and ages are unchanged, so fading and ranking behave as before.
+- Sessions recorded with the earlier six goals show no goals in the admin panel and CSV.
+
 ## App screens first, goals filter the tips, warmer look
 
 - **One system, two looks.** The experience now opens as a phone app (`Intro.tsx`): hello, the goals question, and a ready screen whose button is "Put on the glasses". Only then does the phone ask for the camera and become the glasses. The goals question moved out of the glasses HUD into these screens; the session is created with the goals in it.

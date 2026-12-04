@@ -1,8 +1,9 @@
 /**
- * The onboarding question: "What are you working toward?"
+ * The onboarding question: "What brings you in today?"
  *
- * Asked once in the app screens, before the glasses go on. A participant can pick any number
- * of goals, or skip. The answer is stored on the session (and copied to the same person's
+ * Two options on purpose, lifting or running: the kind of training someone is here for.
+ * Asked once in the app screens, before the glasses go on. A participant can pick one,
+ * both, or skip. The answer is stored on the session (and copied to the same person's
  * second round), and shows up in the admin panel, the results view and the CSV.
  *
  * The goals also filter the tips. Every seeded tip is tagged with the goals it helps with
@@ -11,12 +12,8 @@
  * the tips that match at least one of the participant's goals. "All" is one tap away.
  */
 export const GOALS = [
-  { key: 'build_muscle', label: 'Build muscle', icon: '💪' },
-  { key: 'get_stronger', label: 'Get stronger', icon: '🏋️' },
-  { key: 'lose_weight', label: 'Lose weight', icon: '🔥' },
-  { key: 'endurance', label: 'Build endurance', icon: '🏃' },
-  { key: 'mobility', label: 'Move and feel better', icon: '🧘' },
-  { key: 'learn_the_gym', label: 'Learn my way around', icon: '🧭' },
+  { key: 'lifting', label: 'Lifting', hint: 'Get stronger and build muscle', icon: '🏋️' },
+  { key: 'running', label: 'Running', hint: 'Cardio and endurance', icon: '🏃' },
 ] as const;
 
 export type GoalKey = (typeof GOALS)[number]['key'];

@@ -4,7 +4,7 @@
  * This part looks like a phone app, not like glasses: light, warm, upright-friendly.
  * Three short steps:
  *   1. hello  - what this is, in three lines
- *   2. goals  - "What are you working toward?" (any number, or skip; shared/goals.ts)
+ *   2. goals  - "What brings you in today?" Lifting or running (one, both, or skip; shared/goals.ts)
  *   3. ready  - what happens next, then "Put on the glasses"
  *
  * Nothing is sent until the last button: the session is created with the goals in it,
@@ -125,11 +125,11 @@ export function Intro({ baseline, busy, error, onStart }: Props) {
                   🎯
                 </span>
                 <span>
-                  <strong>{baseline ? 'It starts with you' : 'Picked for your goals'}</strong>
+                  <strong>{baseline ? 'It starts with you' : 'Picked for what you do'}</strong>
                   <small>
                     {baseline
-                      ? 'First, tell us what you are working toward.'
-                      : 'Tell us what you are working toward and we will show what fits.'}
+                      ? 'First, tell us if you are here to lift or to run.'
+                      : 'Lifting or running? Tell us and we will show the tips that fit, written for beginners.'}
                   </small>
                 </span>
               </li>
@@ -153,9 +153,10 @@ export function Intro({ baseline, busy, error, onStart }: Props) {
         {step === 'goals' && (
           <section className="intro-body" key="goals" aria-labelledby="goals-title">
             <div className="intro-lead">
-              <h1 id="goals-title">What are you working toward?</h1>
+              <h1 id="goals-title">What brings you in today?</h1>
               <p className="intro-lede">
-                Pick any that fit. {baseline ? 'There are no wrong answers.' : 'Your glasses will show the tips that match first.'}
+                Pick one, or both.{' '}
+                {baseline ? 'There are no wrong answers.' : 'Your glasses will start with beginner-friendly tips that match.'}
               </p>
             </div>
             <div className="goal-grid">
@@ -172,7 +173,10 @@ export function Intro({ baseline, busy, error, onStart }: Props) {
                     <span className="intro-emoji" aria-hidden="true">
                       {goal.icon}
                     </span>
-                    <span>{goal.label}</span>
+                    <span className="goal-text">
+                      <strong>{goal.label}</strong>
+                      <small>{goal.hint}</small>
+                    </span>
                     <span className="goal-check" aria-hidden="true">
                       <IconCheck size={14} />
                     </span>
@@ -260,7 +264,7 @@ export function Intro({ baseline, busy, error, onStart }: Props) {
           {step === 'goals' && (
             <>
               <button type="button" className="intro-btn" disabled={picked.length === 0} onClick={() => go('ready')}>
-                <span>{picked.length === 0 ? 'Pick at least one' : 'Continue'}</span>
+                <span>{picked.length === 0 ? 'Pick one to continue' : 'Continue'}</span>
                 {picked.length > 0 && <IconArrow />}
               </button>
               <button type="button" className="intro-link" onClick={() => (setPicked([]), go('ready'))}>
