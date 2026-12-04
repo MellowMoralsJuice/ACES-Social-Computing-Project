@@ -43,7 +43,7 @@ export function Welcome({ busy, error, onStart }: { busy: boolean; error: string
     <AppFrame step={0}>
       <section className="cp-hero">
         <h1>You just signed up at the gym.</h1>
-        <p className="cp-mut">HOLO-FIT pairs an app with a pair of smart glasses. Here is how today works:</p>
+        <p className="cp-sub">HOLO-FIT pairs an app with a pair of smart glasses. Here is how today works:</p>
         <ol className="cp-howto">
           <li>
             <b>Join a goal group.</b> Everyone in it is working toward the same thing.
@@ -91,7 +91,7 @@ export function Join({
   return (
     <AppFrame step={0}>
       <h1>Pick your goal group</h1>
-      <p className="cp-mut">Progress is not about how you look: it is a weight off the floor, or a distance you can run.</p>
+      <p className="cp-sub">Progress is not about how you look: it is a weight off the floor, or a distance you can run.</p>
       <div className="cp-grid">
         {Object.values(GOAL_GROUPS).map((g) => (
           <button
@@ -100,7 +100,6 @@ export function Join({
             className={`cp-opt cp-card${pick === g.key ? ' sel' : ''}`}
             onClick={() => (buzz(), setPick(g.key), setLocal(''))}
           >
-            <span className="cp-pill">{g.kind}</span>
             <strong className="cp-name">{g.label}</strong>
             <small>{g.blurb}</small>
             <small>
@@ -110,7 +109,7 @@ export function Join({
           </button>
         ))}
       </div>
-      <p className="cp-lbl">Where are you starting?</p>
+      <h2 className="cp-q2">Where are you starting?</h2>
       <div className="cp-row tight">
         {['Brand new', 'A little experience', 'Coming back after a break'].map((s, i) => (
           <button
@@ -190,22 +189,22 @@ export function Before({ session, onGo }: { session: SessionInfo; onGo: () => vo
   const stage = session.stage;
   return (
     <AppFrame step={stage === 1 ? 1 : 3}>
-      <p className="cp-kicker">
-        {info.label} · {STAGES[stage].label}, {STAGES[stage].week.toLowerCase()}
-      </p>
       <h1>{stage === 1 ? 'Your first visit' : 'Four weeks later: back at the gym'}</h1>
+      <p className="cp-sub">
+        {info.label}, {STAGES[stage].week.toLowerCase()}. {STAGES[stage].focus}.
+      </p>
       <div className="cp-grid wide">
         <div>
-          <div className="cp-box red">
-            <p className="cp-lbl">Before you go in</p>
+          <section className="cp-sec">
+            <h2>Before you go in</h2>
             <ul className="cp-list">
               {BEFORE[group][stage].map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          </div>
-          <div className="cp-box vio">
-            <p className="cp-lbl">In the glasses</p>
+          </section>
+          <section className="cp-sec">
+            <h2>In the glasses</h2>
             <ul className="cp-list">
               <li>
                 Open <b>Breadcrumbs</b> on the right. You see general tips for the {info.station.name.toLowerCase()} plus tips for{' '}
@@ -228,10 +227,10 @@ export function Before({ session, onGo }: { session: SessionInfo; onGo: () => vo
             <button type="button" className="cp-btn pri big" onClick={() => (buzz(20), onGo())}>
               Put on the glasses
             </button>
-          </div>
+          </section>
         </div>
         <div>
-          <div className="cp-box">
+          <section className="cp-sec">
             <h2>Machines on your trail</h2>
             {MACHINES.filter((m) => m.group === group).map((m, i) => (
               <p key={m.key}>
@@ -241,7 +240,7 @@ export function Before({ session, onGo }: { session: SessionInfo; onGo: () => vo
                 <span className="cp-tag">{m.parts.map((p) => p.label.toLowerCase()).join(', ')}</span>
               </p>
             ))}
-          </div>
+          </section>
           <Dashboard group={group} />
         </div>
       </div>
@@ -270,10 +269,8 @@ export function After({ session, onNext }: { session: SessionInfo; onNext: () =>
 
   return (
     <AppFrame step={2}>
-      <p className="cp-kicker">
-        {info.label} · after {STAGES[stage].label.toLowerCase()}
-      </p>
       <h1>Nice work. How did it go?</h1>
+      <p className="cp-sub">Log today so your thread keeps up with you, then fast-forward four weeks.</p>
       <div className="cp-grid wide">
         <div>
           <form
@@ -327,15 +324,15 @@ export function After({ session, onNext }: { session: SessionInfo; onNext: () =>
               Save and fast-forward 4 weeks
             </button>
           </form>
-          <div className="cp-box">
+          <section className="cp-sec">
             <h2>What your group does after</h2>
             {AFTER[group][stage].map((a) => (
               <p key={a.who}>
                 <b>{a.who}:</b> {a.text}
               </p>
             ))}
-          </div>
-          <div className="cp-box">
+          </section>
+          <section className="cp-sec">
             <h2>Saved from the glasses</h2>
             {saved === null ? (
               <p className="cp-tag">Loading…</p>
@@ -348,7 +345,7 @@ export function After({ session, onNext }: { session: SessionInfo; onNext: () =>
                 </p>
               ))
             )}
-          </div>
+          </section>
         </div>
         <Dashboard group={group} />
       </div>
@@ -359,7 +356,6 @@ export function After({ session, onNext }: { session: SessionInfo; onNext: () =>
 // ---- Answer someone ---------------------------------------------------------------------------------
 
 export function Answer({ session, onDone }: { session: SessionInfo; onDone: () => void }) {
-  const group = session.goal_group!;
   const { questions, post } = useGroupQuestions(session.id);
   const open = (questions ?? []).filter((q) => !q.mine);
   const mine = (questions ?? []).filter((q) => q.mine);
@@ -384,9 +380,8 @@ export function Answer({ session, onDone }: { session: SessionInfo; onDone: () =
 
   return (
     <AppFrame step={4}>
-      <p className="cp-kicker">{GOAL_GROUPS[group].label} · your group</p>
       <h1>Someone in your group is stuck. Help them out.</h1>
-      <p className="cp-mut">These are questions from people with your goal. Pick one you can answer from what you learned today.</p>
+      <p className="cp-sub">These are questions from people with your goal. Pick one you can answer from what you learned today.</p>
       <div className="cp-grid wide">
         <div>
           {questions === null && <p className="cp-tag">Loading questions…</p>}
@@ -419,7 +414,7 @@ export function Answer({ session, onDone }: { session: SessionInfo; onDone: () =
             {busy ? 'Sending…' : 'Send answer and finish'}
           </button>
         </div>
-        <div className="cp-box amb">
+        <section className="cp-sec">
           <h2>Your question</h2>
           {mine.length === 0 ? (
             <p className="cp-tag">You did not ask anything this time.</p>
@@ -441,7 +436,7 @@ export function Answer({ session, onDone }: { session: SessionInfo; onDone: () =
               </div>
             ))
           )}
-        </div>
+        </section>
       </div>
     </AppFrame>
   );

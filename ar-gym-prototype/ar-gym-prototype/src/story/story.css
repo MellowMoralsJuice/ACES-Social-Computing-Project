@@ -1422,3 +1422,99 @@ html.is-companion body {
   transform: none;
   background: #f3f1ec;
 }
+
+/* ---- Round 3: calmer page rhythm --------------------------------------------------------- */
+/* A page is: title, one line under it, then the content with real room above it. */
+.cp h1 {
+  margin: 8px 0 14px;
+}
+.cp .cp-sub {
+  font-size: 19px;
+  color: var(--mut);
+  max-width: 60ch;
+  margin: 0 0 36px;
+}
+.cp h1 + .cp-grid,
+.cp h1 + .cp-row {
+  margin-top: 36px;
+}
+.cp-grid,
+.cp-grid.wide {
+  gap: 36px 48px;
+  margin-top: 0;
+}
+/* Plain sections: no box, just a heading and its content, separated by space. */
+.cp-sec {
+  margin: 0 0 36px;
+}
+.cp-sec h2 {
+  margin-bottom: 12px;
+}
+.cp-sec .cp-btn.big {
+  margin-top: 12px;
+}
+.cp-grid > div > .cp-box:first-child,
+.cp-grid > .cp-box {
+  margin-top: 0;
+}
+.cp-box + .cp-box,
+.cp-sec + .cp-box {
+  margin-top: 36px;
+}
+/* The step strip stays, but quietly: normal case, no tracking. */
+.cp-steps li {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: Barlow, system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* Buttons: the filled face sits on top, the outlined frame peeks out behind it. */
+.cp-btn,
+.cp-btn.pri {
+  background: transparent;
+  border-color: transparent;
+}
+.cp-btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  background: #fff;
+  border: 2px solid #17181a;
+  transition: transform 0.12s ease;
+}
+.cp-btn.pri::before {
+  background: #e2452f;
+  border-color: #e2452f;
+}
+.cp-btn.pri::after {
+  z-index: -2;
+  inset: -2px;
+}
+.cp-btn:hover,
+.cp-btn:focus-visible,
+.cp-btn:active,
+.cp-btn:not(.pri):hover,
+.cp-btn:not(.pri):focus-visible,
+.cp-btn:not(.pri):active {
+  transform: none;
+  background: transparent;
+}
+.cp-btn.pri:hover::before,
+.cp-btn.pri:focus-visible::before {
+  transform: translate(2px, 2px);
+}
+.cp-btn.pri:active::before {
+  transform: translate(6px, 6px);
+}
+.cp-btn:not(.pri):hover::before {
+  background: #f3f1ec;
+}
+.cp .cp-q2 {
+  margin: 40px 0 12px;
+}
+.cp .cp-howto {
+  margin-top: 0;
+}
